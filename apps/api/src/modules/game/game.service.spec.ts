@@ -797,6 +797,40 @@ describe('GameService', () => {
     });
   });
 
+  describe('Audio Distortion Option', () => {
+    it('is disabled by default and configurable via updateRoomSettings', () => {
+      const code = service.createGame('master-1');
+      let game = service.getGame(code)!;
+      expect(game.audioDistortionEnabled).toBe(false);
+
+      game = service.updateRoomSettings(code, { audioDistortionEnabled: true }, 'master-1')!;
+      expect(game.audioDistortionEnabled).toBe(true);
+
+      game = service.updateRoomSettings(code, { audioDistortionEnabled: false }, 'master-1')!;
+      expect(game.audioDistortionEnabled).toBe(false);
+    });
+
+    it('does not change when another setting is updated', () => {
+      const code = service.createGame('master-1');
+      service.updateRoomSettings(code, { audioDistortionEnabled: true }, 'master-1');
+
+      const game = service.updateRoomSettings(code, { totalRounds: 10 }, 'master-1')!;
+      expect(game.audioDistortionEnabled).toBe(true);
+    });
+
+    it('refuses the setting from a non-host and once the game has started', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+
+      expect(service.updateRoomSettings(code, { audioDistortionEnabled: true }, 'intrus')).toBeNull();
+      expect(game.audioDistortionEnabled).toBe(false);
+
+      game.state = GameState.PLAYING;
+      expect(service.updateRoomSettings(code, { audioDistortionEnabled: true }, 'master-1')).toBeNull();
+      expect(game.audioDistortionEnabled).toBe(false);
+    });
+  });
+
   describe('Room track history and replay non-duplication', () => {
     const mockTracks = [
       { id: '1', filename: 'song1.mp3', title: 'Song 1', url: '/music/song1.mp3' },

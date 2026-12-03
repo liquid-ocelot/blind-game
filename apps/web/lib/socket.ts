@@ -43,6 +43,7 @@ export interface ServerToClientEvents {
     teams?: Team[];
     artistBonusEnabled?: boolean;
     difficultyBonusEnabled?: boolean;
+    audioDistortionEnabled?: boolean;
   }) => void;
   [ServerEvents.ROUND_STARTED]: (data: {
     currentRound: number;
@@ -115,6 +116,7 @@ export interface ServerToClientEvents {
     teams?: Team[];
     artistBonusEnabled?: boolean;
     difficultyBonusEnabled?: boolean;
+    audioDistortionEnabled?: boolean;
   }) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
 }
@@ -145,6 +147,7 @@ export interface ClientToServerEvents {
     teams?: Team[];
     artistBonusEnabled?: boolean;
     difficultyBonusEnabled?: boolean;
+    audioDistortionEnabled?: boolean;
   }) => void;
   [ClientEvents.SELECT_TEAM]: (data: {
     gameCode: string;

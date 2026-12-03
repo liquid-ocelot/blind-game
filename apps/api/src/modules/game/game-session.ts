@@ -14,6 +14,7 @@ export class GameSession {
   teams: Team[];
   artistBonusEnabled: boolean;
   difficultyBonusEnabled: boolean;
+  audioDistortionEnabled: boolean = false;
   roundStartTime: number = 0;
   roundDurationSec: number = 30;
   playbackStartSec: number = 0;
@@ -55,6 +56,11 @@ export class GameSession {
   setDifficultyBonusEnabled(enabled: boolean): boolean {
     this.difficultyBonusEnabled = Boolean(enabled);
     return this.difficultyBonusEnabled;
+  }
+
+  setAudioDistortionEnabled(enabled: boolean): boolean {
+    this.audioDistortionEnabled = Boolean(enabled);
+    return this.audioDistortionEnabled;
   }
 
   setTotalRounds(rounds: number): number {

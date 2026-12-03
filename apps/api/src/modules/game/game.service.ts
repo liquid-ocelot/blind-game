@@ -76,6 +76,7 @@ export class GameService {
       teams?: Team[];
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
+      audioDistortionEnabled?: boolean;
     },
     clientId: string,
   ) {
@@ -104,6 +105,9 @@ export class GameService {
     }
     if (typeof settings.difficultyBonusEnabled === 'boolean') {
       game.setDifficultyBonusEnabled(settings.difficultyBonusEnabled);
+    }
+    if (typeof settings.audioDistortionEnabled === 'boolean') {
+      game.setAudioDistortionEnabled(settings.audioDistortionEnabled);
     }
 
     return game;
@@ -423,6 +427,7 @@ export class GameService {
       teams: game.getTeamScores(),
       artistBonusEnabled: game.artistBonusEnabled,
       difficultyBonusEnabled: game.difficultyBonusEnabled,
+      audioDistortionEnabled: game.audioDistortionEnabled,
     });
 
     await this.sleep(3000);

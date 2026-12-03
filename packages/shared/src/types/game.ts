@@ -24,6 +24,7 @@ export interface RoomSettings {
   teams?: Team[];
   artistBonusEnabled?: boolean;
   difficultyBonusEnabled?: boolean;
+  audioDistortionEnabled?: boolean;
 }
 
 /** Niveau de difficulte d'un morceau, defini a la 3e ligne de son fichier de metadonnees. */

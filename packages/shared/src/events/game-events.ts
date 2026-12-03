@@ -69,6 +69,7 @@ export interface GameCreatedPayload {
   teams: Team[];
   artistBonusEnabled: boolean;
   difficultyBonusEnabled: boolean;
+  audioDistortionEnabled: boolean;
 }
 
 export interface SyncTrack {
@@ -101,6 +102,7 @@ export interface GameSyncPayload {
   teams: Team[];
   artistBonusEnabled: boolean;
   difficultyBonusEnabled: boolean;
+  audioDistortionEnabled: boolean;
   correctPlayers: string[];
   correctTeams: string[];
   bonusPlayers: string[];

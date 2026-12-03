@@ -45,6 +45,8 @@ export default function PlayPage() {
     setArtistBonusEnabled,
     difficultyBonusEnabled,
     setDifficultyBonusEnabled,
+    audioDistortionEnabled,
+    setAudioDistortionEnabled,
     correctPlayers,
     correctTeams,
     bonusPlayers,
@@ -200,9 +202,13 @@ export default function PlayPage() {
       teams?: Team[];
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
+      audioDistortionEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
+      if (typeof data?.audioDistortionEnabled === 'boolean') {
+        setAudioDistortionEnabled(data.audioDistortionEnabled);
+      }
       setHasAnsweredCorrectly(false);
       setHasBonusAnswered(false);
       clearCorrectAnswers();
@@ -435,7 +441,11 @@ export default function PlayPage() {
       teams?: Team[];
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
+      audioDistortionEnabled?: boolean;
     }) {
+      if (typeof data?.audioDistortionEnabled === 'boolean') {
+        setAudioDistortionEnabled(data.audioDistortionEnabled);
+      }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
       }
@@ -512,6 +522,7 @@ export default function PlayPage() {
     setTeams,
     setArtistBonusEnabled,
     setDifficultyBonusEnabled,
+    setAudioDistortionEnabled,
     setPlayers,
     addPlayer,
     updatePlayer,
@@ -623,10 +634,11 @@ export default function PlayPage() {
   // Resultats figes de la derniere partie (voir finalResults)
   const results = finalResults ?? { players, gameMode, teams };
 
-  // Options de bonus actives, affichées dans les résumés de configuration
-  const activeBonuses = [
+  // Options actives, affichées dans les résumés de configuration
+  const activeOptions = [
     artistBonusEnabled ? 'Bonus artiste' : null,
     difficultyBonusEnabled ? `Bonus difficulté (+${HARD_TRACK_BONUS_POINTS} pts)` : null,
+    audioDistortionEnabled ? 'Audio distordu' : null,
   ].filter((label): label is string => label !== null);
   const finalPlayer = results.players.find(
     (p) => p.id === clientId || (playerName && p.name === playerName),
@@ -739,9 +751,9 @@ export default function PlayPage() {
                   {gameMode === GameMode.TEAM ? `Mode Équipe (${teams.length} éq.)` : 'Mode Solo'} • {totalRounds || 5} manches
                 </span>
               </div>
-              {activeBonuses.length > 0 && (
+              {activeOptions.length > 0 && (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 text-left">
-                  Options : <span className="font-semibold text-zinc-700 dark:text-zinc-200">{activeBonuses.join(' • ')}</span>
+                  Options : <span className="font-semibold text-zinc-700 dark:text-zinc-200">{activeOptions.join(' • ')}</span>
                 </p>
               )}
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block text-left">
@@ -1228,7 +1240,7 @@ export default function PlayPage() {
               <span className="uppercase tracking-wider">Prochaine partie</span>
               <span className="text-indigo-600 dark:text-indigo-400 font-bold text-right">
                 {gameMode === GameMode.TEAM ? `Mode Équipe (${teams.length} éq.)` : 'Mode Solo'} • {totalRounds || 5} manches
-                {activeBonuses.map((label) => ` • ${label}`).join('')}
+                {activeOptions.map((label) => ` • ${label}`).join('')}
               </span>
             </div>
 

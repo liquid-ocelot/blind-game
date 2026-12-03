@@ -15,6 +15,7 @@ import {
   TrackDifficulty,
 } from "@blindtest/shared";
 import { getApiUrl } from "@/lib/socket";
+import { AudioDistortion, pickRandomEffect } from "@/lib/audio-distortion";
 import JoinQrCode from "@/app/components/JoinQrCode";
 
 /** Durée max d'une manche : 30 s de jeu + 7,5 s de résultats + 3 s de transition. */
@@ -68,6 +69,8 @@ export default function RoomPage() {
     setArtistBonusEnabled,
     difficultyBonusEnabled,
     setDifficultyBonusEnabled,
+    audioDistortionEnabled,
+    setAudioDistortionEnabled,
     correctPlayers,
     correctTeams,
     bonusPlayers,
@@ -107,6 +110,7 @@ export default function RoomPage() {
   } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const distortionRef = useRef<AudioDistortion | null>(null);
 
   // Vérification si le client courant est le maître de jeu
   function isMaster(): boolean {
@@ -119,6 +123,9 @@ export default function RoomPage() {
     audio.preload = 'auto';
     audio.volume = isMuted ? 0 : volume;
     audioRef.current = audio;
+    const distortion = new AudioDistortion(audio);
+    distortion.setVolume(isMuted ? 0 : volume);
+    distortionRef.current = distortion;
 
     const handleTimeUpdate = () => {
       setAudioCurrentTime(audio.currentTime);
@@ -143,6 +150,8 @@ export default function RoomPage() {
     return () => {
       audio.pause();
       audio.src = '';
+      distortion.dispose();
+      distortionRef.current = null;
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('play', handlePlay);
@@ -152,8 +161,11 @@ export default function RoomPage() {
 
   // Gestion du volume et mute
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = isMuted ? 0 : volume;
+    const level = isMuted ? 0 : volume;
+    // Quand le graphe de distorsion existe, c'est lui qui porte le volume.
+    const handledByDistortion = distortionRef.current?.setVolume(level) ?? false;
+    if (!handledByDistortion && audioRef.current) {
+      audioRef.current.volume = level;
     }
   }, [volume, isMuted]);
 
@@ -229,10 +241,24 @@ export default function RoomPage() {
   };
 
   // Jouer une musique donnée (utilise le Blob téléchargé si disponible ou l'URL directe)
-  const playTrack = useCallback((track: MusicTrack, startTime: number = 0) => {
+  const playTrack = useCallback((
+    track: MusicTrack,
+    startTime: number = 0,
+    options: { distort?: boolean } = {},
+  ) => {
     if (!audioRef.current) return;
     const audio = audioRef.current;
+    const distortion = distortionRef.current;
+    const distort = Boolean(options.distort) && distortion !== null;
     const apiUrl = getApiUrl();
+
+    // Web Audio ne peut traiter un fichier distant que s'il est charge en mode CORS.
+    // On ne l'impose que pour la distorsion, pour ne rien changer au reste.
+    let forceReload = false;
+    if (distort && audio.crossOrigin !== 'anonymous') {
+      audio.crossOrigin = 'anonymous';
+      forceReload = true;
+    }
     const sourceUrl = downloadedBlobs[track.id] || (track.url.startsWith('http') ? track.url : `${apiUrl}${track.url}`);
 
     const applyStartTime = () => {
@@ -247,13 +273,22 @@ export default function RoomPage() {
       }
     };
 
-    if (audio.src !== sourceUrl) {
+    if (audio.src !== sourceUrl || forceReload) {
       audio.src = sourceUrl;
       audio.addEventListener('loadedmetadata', () => {
         applyStartTime();
       }, { once: true });
     } else {
       applyStartTime();
+    }
+
+    // A faire apres le changement de source : charger un fichier remet la vitesse a 1.
+    if (distortion) {
+      if (distort) {
+        distortion.apply(pickRandomEffect(distortion.activeEffect));
+      } else {
+        distortion.reset();
+      }
     }
 
     setActiveTrack(track);
@@ -268,6 +303,7 @@ export default function RoomPage() {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
+    distortionRef.current?.reset();
     setIsPlaying(false);
     setActivePreviewId(null);
   }, []);
@@ -298,6 +334,10 @@ export default function RoomPage() {
       // Déverrouiller le contexte audio si nécessaire
       if (audioRef.current) {
         audioRef.current.play().then(() => audioRef.current?.pause()).catch(() => {});
+      }
+      // La distorsion utilise Web Audio : son contexte doit aussi être démarré par ce clic
+      if (useGameStore.getState().audioDistortionEnabled) {
+        distortionRef.current?.unlock();
       }
       socket.emit(ClientEvents.START_GAME, { gameCode: codeGame });
     }
@@ -377,6 +417,20 @@ export default function RoomPage() {
     }
   };
 
+  // Modification de la distorsion audio (réservé au maître de jeu)
+  const handleAudioDistortionChange = (enabled: boolean) => {
+    setAudioDistortionEnabled(enabled);
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds,
+        gameMode,
+        teams,
+        audioDistortionEnabled: enabled,
+      });
+    }
+  };
+
   // Sélection d'équipe pour un joueur
   const handleSelectTeam = (teamId: string | null) => {
     if (socket && isConnected) {
@@ -433,10 +487,14 @@ export default function RoomPage() {
       teams?: Team[];
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
+      audioDistortionEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
       clearCorrectAnswers();
+      if (typeof data?.audioDistortionEnabled === 'boolean') {
+        setAudioDistortionEnabled(data.audioDistortionEnabled);
+      }
       if (data?.code) setCode(data.code);
       if (data?.totalRounds) setTotalRounds(data.totalRounds);
       if (data?.gameMode) setGameMode(data.gameMode);
@@ -501,7 +559,9 @@ export default function RoomPage() {
         const startTime = typeof data.startTime === 'number'
           ? data.startTime
           : Math.floor(Math.random() * 21) + 10;
-        playTrack(roundTrack, startTime);
+        playTrack(roundTrack, startTime, {
+          distort: useGameStore.getState().audioDistortionEnabled,
+        });
       }
     }
 
@@ -519,6 +579,8 @@ export default function RoomPage() {
     }) {
       setState(GameState.RESULTS);
       clearCorrectAnswers();
+      // Le titre est révélé : on remet le morceau tel quel pour qu'il soit reconnaissable
+      distortionRef.current?.reset();
       if (data?.players) {
         setPlayers(data.players);
       }
@@ -603,7 +665,11 @@ export default function RoomPage() {
       teams?: Team[];
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
+      audioDistortionEnabled?: boolean;
     }) {
+      if (typeof data?.audioDistortionEnabled === 'boolean') {
+        setAudioDistortionEnabled(data.audioDistortionEnabled);
+      }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
       }
@@ -631,7 +697,9 @@ export default function RoomPage() {
         setTimeLeft(data.secondsLeft ?? 30);
         setShowTitle(false);
         if (data.track?.url && typeof data.audioOffset === 'number') {
-          playTrack(data.track as MusicTrack, data.audioOffset);
+          playTrack(data.track as MusicTrack, data.audioOffset, {
+            distort: data.audioDistortionEnabled,
+          });
         }
         return;
       }
@@ -684,6 +752,7 @@ export default function RoomPage() {
     setTeams,
     setArtistBonusEnabled,
     setDifficultyBonusEnabled,
+    setAudioDistortionEnabled,
     setCode,
     playTrack,
     stopAudio,
@@ -1170,6 +1239,11 @@ export default function RoomPage() {
                     🔥 Bonus Difficulté
                   </span>
                 )}
+                {audioDistortionEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-violet-50 dark:bg-violet-950/40 rounded-lg border border-violet-200 dark:border-violet-800 text-xs font-bold text-violet-700 dark:text-violet-300 shadow-sm">
+                    🌀 Audio distordu
+                  </span>
+                )}
                 <span className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400 px-3 py-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700 shadow-sm">
                   {totalRounds || 5} manches
                 </span>
@@ -1290,6 +1364,47 @@ export default function RoomPage() {
                   }`}
                 >
                   {difficultyBonusEnabled ? '✓ Activé' : '✕ Désactivé'}
+                </span>
+              )}
+            </div>
+
+            {/* Option Audio distordu */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
+              <div>
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
+                  Audio distordu :
+                </span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Chaque manche déforme le morceau (téléphone, sous l&apos;eau, saturé, ralenti ou accéléré). Le vrai son revient à l&apos;affichage des résultats.
+                </p>
+              </div>
+              {isMasterUser ? (
+                <button
+                  type="button"
+                  onClick={() => handleAudioDistortionChange(!audioDistortionEnabled)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${
+                    audioDistortionEnabled ? 'bg-indigo-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                  role="switch"
+                  aria-checked={audioDistortionEnabled}
+                  aria-label="Audio distordu"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      audioDistortionEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    audioDistortionEnabled
+                      ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {audioDistortionEnabled ? '✓ Activé' : '✕ Désactivé'}
                 </span>
               )}
             </div>
