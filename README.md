@@ -22,6 +22,7 @@ Un blind test musical à jouer entre amis, depuis son navigateur ou son téléph
 3. **Chaque manche** diffuse un extrait d'un morceau (30 secondes maximum). Les joueurs saisissent le titre.
    - Titre trouvé dans les 5 premières secondes : 100 points, puis le score baisse progressivement (environ 40 points à 30 secondes).
    - Bonus artiste (si activé) : +50 points si la réponse contient le nom de l'artiste, une fois par joueur (ou par équipe).
+   - Bonus difficulté (si activé) : +50 points quand le titre d'un morceau classé `hard` est trouvé (voir [Ajouter des musiques](#ajouter-des-musiques)).
    - La comparaison ignore la casse, les accents et les espaces en début ou fin de texte. Elle n'accepte pas les fautes de frappe.
 4. **La manche se termine** dès que tous les joueurs ont trouvé, ou au bout de 30 secondes. Les résultats s'affichent, puis la manche suivante commence.
 5. **En fin de partie**, le podium s'affiche. L'hôte peut modifier la configuration et relancer une partie sans recréer le salon.
@@ -90,10 +91,14 @@ Quand le bonus artiste est désactivé, le nom de l'artiste compte aussi comme b
 ```
 Nom de l'artiste
 13, 30, 60
+normal
 ```
 
 - Ligne 1 : le nom de l'artiste (utilisé pour le bonus artiste).
 - Ligne 2 : les instants de départ possibles de l'extrait, en secondes ou au format `m:ss`, séparés par des virgules. Un instant est tiré au hasard à chaque manche. Sans cette ligne, l'extrait démarre à un instant calculé à partir de la durée du morceau.
+- Ligne 3 : la difficulté du morceau : `easy`, `normal` ou `hard` (casse ignorée). Une ligne vide, absente ou avec une autre valeur donne `normal`. Seuls les morceaux `hard` rapportent des points en plus, et uniquement si l'hôte active l'option **Bonus difficulté** dans la configuration du salon.
+
+Les fichiers de métadonnées déjà présents ne sont jamais modifiés : ajoute simplement la 3e ligne à la main.
 
 Les fichiers sont servis par le backend sous `/music/...`. Le fichier `apps/api/music/.gitkeep` garde simplement le dossier dans Git.
 

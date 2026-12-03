@@ -13,7 +13,16 @@ interface SocketProviderProps {
 export default function SocketProvider({ children }: SocketProviderProps) {
   const { connect, socket, clientId, status, lastError, clearError } = useSocketStore();
   const router = useRouter();
-  const { setMasterId, setCode, setTotalRounds, setGameMode, setTeams, setArtistBonusEnabled, resetGame } = useGameStore();
+  const {
+    setMasterId,
+    setCode,
+    setTotalRounds,
+    setGameMode,
+    setTeams,
+    setArtistBonusEnabled,
+    setDifficultyBonusEnabled,
+    resetGame,
+  } = useGameStore();
 
   useEffect(() => {
     connect();
@@ -31,6 +40,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
       setGameMode(data.gameMode);
       setTeams(data.teams);
       setArtistBonusEnabled(data.artistBonusEnabled);
+      setDifficultyBonusEnabled(data.difficultyBonusEnabled);
       setMasterId(clientId);
       router.push(`/room/${data.code}`);
     };
@@ -40,7 +50,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
     return () => {
       socket.off(ServerEvents.GAME_CREATED, onCreated);
     };
-  }, [socket, router, clientId, setCode, setTotalRounds, setGameMode, setTeams, setArtistBonusEnabled, setMasterId, resetGame, clearError]);
+  }, [socket, router, clientId, setCode, setTotalRounds, setGameMode, setTeams, setArtistBonusEnabled, setDifficultyBonusEnabled, setMasterId, resetGame, clearError]);
 
   return (
     <>

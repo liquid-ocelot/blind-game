@@ -11,6 +11,7 @@ import {
   SocketAck,
   Team,
   GameMode,
+  TrackDifficulty,
 } from "@blindtest/shared";
 
 export interface SocketTrack {
@@ -22,6 +23,7 @@ export interface SocketTrack {
   url: string;
   duration?: number;
   startTimes?: number[];
+  difficulty?: TrackDifficulty;
 }
 
 export interface ServerToClientEvents {
@@ -40,6 +42,7 @@ export interface ServerToClientEvents {
     gameMode?: GameMode;
     teams?: Team[];
     artistBonusEnabled?: boolean;
+    difficultyBonusEnabled?: boolean;
   }) => void;
   [ServerEvents.ROUND_STARTED]: (data: {
     currentRound: number;
@@ -81,6 +84,7 @@ export interface ServerToClientEvents {
   }) => void;
   [ServerEvents.VALID_ANSWER]: (data: {
     newScore: number;
+    difficultyBonus?: number;
     teamScores?: Team[];
     teamId?: string | null;
     correctPlayers?: string[];
@@ -110,6 +114,7 @@ export interface ServerToClientEvents {
     gameMode?: GameMode;
     teams?: Team[];
     artistBonusEnabled?: boolean;
+    difficultyBonusEnabled?: boolean;
   }) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
 }
@@ -139,6 +144,7 @@ export interface ClientToServerEvents {
     gameMode?: GameMode;
     teams?: Team[];
     artistBonusEnabled?: boolean;
+    difficultyBonusEnabled?: boolean;
   }) => void;
   [ClientEvents.SELECT_TEAM]: (data: {
     gameCode: string;

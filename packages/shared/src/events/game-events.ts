@@ -1,5 +1,5 @@
 
-import type { GameMode, Player, Team } from '../types/game.js';
+import type { GameMode, Player, Team, TrackDifficulty } from '../types/game.js';
 
 export const ClientEvents = {
   CREATE_GAME: 'game:create',
@@ -68,6 +68,7 @@ export interface GameCreatedPayload {
   gameMode: GameMode;
   teams: Team[];
   artistBonusEnabled: boolean;
+  difficultyBonusEnabled: boolean;
 }
 
 export interface SyncTrack {
@@ -79,6 +80,7 @@ export interface SyncTrack {
   url?: string;
   duration?: number;
   startTimes?: number[];
+  difficulty?: TrackDifficulty;
 }
 
 export type SyncGameState =
@@ -98,6 +100,7 @@ export interface GameSyncPayload {
   gameMode: GameMode;
   teams: Team[];
   artistBonusEnabled: boolean;
+  difficultyBonusEnabled: boolean;
   correctPlayers: string[];
   correctTeams: string[];
   bonusPlayers: string[];

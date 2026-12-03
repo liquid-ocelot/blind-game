@@ -23,6 +23,27 @@ export interface RoomSettings {
   gameMode: GameMode;
   teams?: Team[];
   artistBonusEnabled?: boolean;
+  difficultyBonusEnabled?: boolean;
+}
+
+/** Niveau de difficulte d'un morceau, defini a la 3e ligne de son fichier de metadonnees. */
+export type TrackDifficulty = 'easy' | 'normal' | 'hard';
+
+export const DEFAULT_TRACK_DIFFICULTY: TrackDifficulty = 'normal';
+
+/** Points ajoutes a la reponse principale d'un morceau difficile (option "bonus difficulte"). */
+export const HARD_TRACK_BONUS_POINTS = 50;
+
+/**
+ * Convertit le texte d'un fichier de metadonnees en niveau de difficulte.
+ * Une valeur vide ou inconnue donne "normal".
+ */
+export function parseTrackDifficulty(value?: string | null): TrackDifficulty {
+  const normalized = (value ?? '').trim().toLowerCase();
+  if (normalized === 'easy' || normalized === 'normal' || normalized === 'hard') {
+    return normalized;
+  }
+  return DEFAULT_TRACK_DIFFICULTY;
 }
 
 export const DEFAULT_TEAMS: Team[] = [

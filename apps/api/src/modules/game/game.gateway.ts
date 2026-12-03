@@ -215,6 +215,7 @@ export class GameGateway
       gameMode: game?.gameMode ?? GameMode.SOLO,
       teams: game?.teams ?? [],
       artistBonusEnabled: game?.artistBonusEnabled ?? false,
+      difficultyBonusEnabled: game?.difficultyBonusEnabled ?? false,
     });
     return { ok: true };
   }
@@ -228,6 +229,7 @@ export class GameGateway
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
+      difficultyBonusEnabled?: boolean;
     },
     @ConnectedSocket() client: Socket,
   ): SocketAck {
@@ -251,6 +253,7 @@ export class GameGateway
         gameMode: data.gameMode,
         teams: data.teams,
         artistBonusEnabled: data.artistBonusEnabled,
+        difficultyBonusEnabled: data.difficultyBonusEnabled,
       },
       clientId,
     );
@@ -364,6 +367,7 @@ export class GameGateway
       gameMode: game.gameMode,
       teams: game.teams,
       artistBonusEnabled: game.artistBonusEnabled,
+      difficultyBonusEnabled: game.difficultyBonusEnabled,
     };
   }
 
@@ -389,6 +393,7 @@ export class GameGateway
       gameMode: game.gameMode,
       teams: game.getTeamScores(),
       artistBonusEnabled: game.artistBonusEnabled,
+      difficultyBonusEnabled: game.difficultyBonusEnabled,
       correctPlayers: Array.from(game.correctPlayersForCurrentRound),
       correctTeams: Array.from(game.correctTeamsForCurrentRound),
       bonusPlayers: Array.from(game.bonusPlayersForCurrentRound),

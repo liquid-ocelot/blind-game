@@ -26,6 +26,7 @@ export interface GameStoreState {
   gameMode: GameMode;
   teams: Team[];
   artistBonusEnabled: boolean;
+  difficultyBonusEnabled: boolean;
   correctPlayers: string[];
   correctTeams: string[];
   bonusPlayers: string[];
@@ -47,6 +48,7 @@ export interface GameStoreState {
   setGameMode: (gameMode: GameMode) => void;
   setTeams: (teams: Team[]) => void;
   setArtistBonusEnabled: (enabled: boolean) => void;
+  setDifficultyBonusEnabled: (enabled: boolean) => void;
   setCorrectPlayers: (correctPlayers: string[]) => void;
   setCorrectTeams: (correctTeams: string[]) => void;
   setBonusPlayers: (bonusPlayers: string[]) => void;
@@ -69,6 +71,7 @@ const initialState = {
   gameMode: GameMode.SOLO,
   teams: DEFAULT_TEAMS.slice(0, 2),
   artistBonusEnabled: false,
+  difficultyBonusEnabled: false,
   correctPlayers: [],
   correctTeams: [],
   bonusPlayers: [],
@@ -137,6 +140,8 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   setArtistBonusEnabled: (artistBonusEnabled) => set({ artistBonusEnabled }),
 
+  setDifficultyBonusEnabled: (difficultyBonusEnabled) => set({ difficultyBonusEnabled }),
+
   setCorrectPlayers: (correctPlayers) => set({ correctPlayers }),
 
   setCorrectTeams: (correctTeams) => set({ correctTeams }),
@@ -190,6 +195,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
       gameMode: data.gameMode,
       teams: data.teams,
       artistBonusEnabled: data.artistBonusEnabled,
+      difficultyBonusEnabled: data.difficultyBonusEnabled,
       correctPlayers: data.correctPlayers,
       correctTeams: data.correctTeams,
       bonusPlayers: data.bonusPlayers,

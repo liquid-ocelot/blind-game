@@ -4,7 +4,16 @@ import { useParams } from 'next/navigation';
 import { useSocketStore } from "@/app/store/socketStore";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { GameState, Player, useGameStore } from "@/app/store/gameStore";
-import { ClientEvents, ServerEvents, GameMode, Team, DEFAULT_TEAMS, GameSyncPayload } from "@blindtest/shared";
+import {
+  ClientEvents,
+  ServerEvents,
+  GameMode,
+  Team,
+  DEFAULT_TEAMS,
+  GameSyncPayload,
+  HARD_TRACK_BONUS_POINTS,
+  TrackDifficulty,
+} from "@blindtest/shared";
 import { getApiUrl } from "@/lib/socket";
 import JoinQrCode from "@/app/components/JoinQrCode";
 
@@ -29,6 +38,7 @@ export interface MusicTrack {
   url: string;
   duration?: number;
   startTimes?: number[];
+  difficulty?: TrackDifficulty;
 }
 
 export default function RoomPage() {
@@ -56,6 +66,8 @@ export default function RoomPage() {
     setTeams,
     artistBonusEnabled,
     setArtistBonusEnabled,
+    difficultyBonusEnabled,
+    setDifficultyBonusEnabled,
     correctPlayers,
     correctTeams,
     bonusPlayers,
@@ -350,6 +362,21 @@ export default function RoomPage() {
     }
   };
 
+  // Modification du bonus de difficulté (réservé au maître de jeu)
+  const handleDifficultyBonusChange = (enabled: boolean) => {
+    setDifficultyBonusEnabled(enabled);
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds,
+        gameMode,
+        teams,
+        artistBonusEnabled,
+        difficultyBonusEnabled: enabled,
+      });
+    }
+  };
+
   // Sélection d'équipe pour un joueur
   const handleSelectTeam = (teamId: string | null) => {
     if (socket && isConnected) {
@@ -405,6 +432,7 @@ export default function RoomPage() {
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
+      difficultyBonusEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
@@ -415,6 +443,9 @@ export default function RoomPage() {
       if (data?.teams) setTeams(data.teams);
       if (typeof data?.artistBonusEnabled === 'boolean') {
         setArtistBonusEnabled(data.artistBonusEnabled);
+      }
+      if (typeof data?.difficultyBonusEnabled === 'boolean') {
+        setDifficultyBonusEnabled(data.difficultyBonusEnabled);
       }
       if (data?.tracks && data.tracks.length > 0) {
         setTracks(data.tracks);
@@ -571,6 +602,7 @@ export default function RoomPage() {
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
+      difficultyBonusEnabled?: boolean;
     }) {
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -583,6 +615,9 @@ export default function RoomPage() {
       }
       if (typeof data?.artistBonusEnabled === 'boolean') {
         setArtistBonusEnabled(data.artistBonusEnabled);
+      }
+      if (typeof data?.difficultyBonusEnabled === 'boolean') {
+        setDifficultyBonusEnabled(data.difficultyBonusEnabled);
       }
     }
 
@@ -648,6 +683,7 @@ export default function RoomPage() {
     setGameMode,
     setTeams,
     setArtistBonusEnabled,
+    setDifficultyBonusEnabled,
     setCode,
     playTrack,
     stopAudio,
@@ -1129,6 +1165,11 @@ export default function RoomPage() {
                     ⭐ Bonus Artiste
                   </span>
                 )}
+                {difficultyBonusEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 dark:bg-rose-950/40 rounded-lg border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 shadow-sm">
+                    🔥 Bonus Difficulté
+                  </span>
+                )}
                 <span className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400 px-3 py-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700 shadow-sm">
                   {totalRounds || 5} manches
                 </span>
@@ -1208,6 +1249,47 @@ export default function RoomPage() {
                   }`}
                 >
                   {artistBonusEnabled ? '✓ Activé' : '✕ Désactivé'}
+                </span>
+              )}
+            </div>
+
+            {/* Option Bonus Difficulté */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
+              <div>
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
+                  Bonus Difficulté (+{HARD_TRACK_BONUS_POINTS} pts) :
+                </span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Les morceaux classés « difficile » dans leurs métadonnées rapportent des points en plus quand le titre est trouvé.
+                </p>
+              </div>
+              {isMasterUser ? (
+                <button
+                  type="button"
+                  onClick={() => handleDifficultyBonusChange(!difficultyBonusEnabled)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${
+                    difficultyBonusEnabled ? 'bg-indigo-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                  role="switch"
+                  aria-checked={difficultyBonusEnabled}
+                  aria-label="Bonus difficulté"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      difficultyBonusEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    difficultyBonusEnabled
+                      ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {difficultyBonusEnabled ? '✓ Activé' : '✕ Désactivé'}
                 </span>
               )}
             </div>
@@ -1439,6 +1521,16 @@ export default function RoomPage() {
                                 {track.author && (
                                   <span className="text-xs text-zinc-400 font-normal ml-1.5">
                                     ({track.author})
+                                  </span>
+                                )}
+                                {track.difficulty === 'hard' && (
+                                  <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                                    🔥 Difficile
+                                  </span>
+                                )}
+                                {track.difficulty === 'easy' && (
+                                  <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                                    Facile
                                   </span>
                                 )}
                               </p>

@@ -4,7 +4,15 @@ import { useParams, useRouter } from 'next/navigation';
 import { useSocketStore } from '@/app/store/socketStore';
 import { useEffect, useState } from 'react';
 import { GameState, Player, useGameStore } from '@/app/store/gameStore';
-import { ClientEvents, ServerEvents, GameMode, Team, DEFAULT_TEAMS, GameSyncPayload } from '@blindtest/shared';
+import {
+  ClientEvents,
+  ServerEvents,
+  GameMode,
+  Team,
+  DEFAULT_TEAMS,
+  GameSyncPayload,
+  HARD_TRACK_BONUS_POINTS,
+} from '@blindtest/shared';
 import { clearSocketSession, loadSocketSession, saveSocketSession } from '@/lib/socket-session';
 import Link from 'next/link';
 
@@ -35,6 +43,8 @@ export default function PlayPage() {
     setTeams,
     artistBonusEnabled,
     setArtistBonusEnabled,
+    difficultyBonusEnabled,
+    setDifficultyBonusEnabled,
     correctPlayers,
     correctTeams,
     bonusPlayers,
@@ -189,6 +199,7 @@ export default function PlayPage() {
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
+      difficultyBonusEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
@@ -213,6 +224,9 @@ export default function PlayPage() {
       }
       if (typeof data?.artistBonusEnabled === 'boolean') {
         setArtistBonusEnabled(data.artistBonusEnabled);
+      }
+      if (typeof data?.difficultyBonusEnabled === 'boolean') {
+        setDifficultyBonusEnabled(data.difficultyBonusEnabled);
       }
       if (data?.players) {
         setPlayers(data.players);
@@ -420,6 +434,7 @@ export default function PlayPage() {
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
+      difficultyBonusEnabled?: boolean;
     }) {
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -432,6 +447,9 @@ export default function PlayPage() {
       }
       if (typeof data?.artistBonusEnabled === 'boolean') {
         setArtistBonusEnabled(data.artistBonusEnabled);
+      }
+      if (typeof data?.difficultyBonusEnabled === 'boolean') {
+        setDifficultyBonusEnabled(data.difficultyBonusEnabled);
       }
     }
 
@@ -493,6 +511,7 @@ export default function PlayPage() {
     setGameMode,
     setTeams,
     setArtistBonusEnabled,
+    setDifficultyBonusEnabled,
     setPlayers,
     addPlayer,
     updatePlayer,
@@ -603,6 +622,12 @@ export default function PlayPage() {
 
   // Resultats figes de la derniere partie (voir finalResults)
   const results = finalResults ?? { players, gameMode, teams };
+
+  // Options de bonus actives, affichées dans les résumés de configuration
+  const activeBonuses = [
+    artistBonusEnabled ? 'Bonus artiste' : null,
+    difficultyBonusEnabled ? `Bonus difficulté (+${HARD_TRACK_BONUS_POINTS} pts)` : null,
+  ].filter((label): label is string => label !== null);
   const finalPlayer = results.players.find(
     (p) => p.id === clientId || (playerName && p.name === playerName),
   );
@@ -714,6 +739,11 @@ export default function PlayPage() {
                   {gameMode === GameMode.TEAM ? `Mode Équipe (${teams.length} éq.)` : 'Mode Solo'} • {totalRounds || 5} manches
                 </span>
               </div>
+              {activeBonuses.length > 0 && (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 text-left">
+                  Options : <span className="font-semibold text-zinc-700 dark:text-zinc-200">{activeBonuses.join(' • ')}</span>
+                </p>
+              )}
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block text-left">
                 Joueurs prêts ({players.length})
               </span>
@@ -1198,7 +1228,7 @@ export default function PlayPage() {
               <span className="uppercase tracking-wider">Prochaine partie</span>
               <span className="text-indigo-600 dark:text-indigo-400 font-bold text-right">
                 {gameMode === GameMode.TEAM ? `Mode Équipe (${teams.length} éq.)` : 'Mode Solo'} • {totalRounds || 5} manches
-                {artistBonusEnabled ? ' • Bonus artiste' : ''}
+                {activeBonuses.map((label) => ` • ${label}`).join('')}
               </span>
             </div>
 

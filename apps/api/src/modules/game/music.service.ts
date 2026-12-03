@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { parseTrackDifficulty, TrackDifficulty } from '@blindtest/shared';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -22,6 +23,7 @@ export interface MusicTrack {
   url: string;
   duration?: number;
   startTimes?: number[];
+  difficulty?: TrackDifficulty;
 }
 
 @Injectable()
@@ -110,7 +112,7 @@ export class MusicService implements OnModuleInit {
 
               writeFileSync(
                 txtFilePath,
-                `${defaultAuthor}\n${defaultStartTimesStr}\n`,
+                `${defaultAuthor}\n${defaultStartTimesStr}\nnormal\n`,
                 'utf-8',
               );
             } catch (err) {
@@ -127,7 +129,7 @@ export class MusicService implements OnModuleInit {
   readTrackMetadata(
     nameWithoutExt: string,
     originalFileName: string,
-  ): { author?: string; startTimes?: number[] } {
+  ): { author?: string; startTimes?: number[]; difficulty: TrackDifficulty } {
     const metadataDir = this.getMetadataDirectory();
     const txtFilePath = join(metadataDir, `${nameWithoutExt}.txt`);
     const altTxtFilePath = join(metadataDir, `${originalFileName}.txt`);
@@ -140,7 +142,7 @@ export class MusicService implements OnModuleInit {
     }
 
     if (!targetPath) {
-      return {};
+      return { difficulty: parseTrackDifficulty() };
     }
 
     try {
@@ -181,10 +183,13 @@ export class MusicService implements OnModuleInit {
         }
       }
 
-      return { author, startTimes };
+      // Ligne 3 : difficulte (easy, normal, hard). Vide ou inconnue = normal.
+      const difficulty = parseTrackDifficulty(lines[2]);
+
+      return { author, startTimes, difficulty };
     } catch (err) {
       console.error(`Error reading metadata file ${targetPath}:`, err);
-      return {};
+      return { difficulty: parseTrackDifficulty() };
     }
   }
 
@@ -372,6 +377,7 @@ export class MusicService implements OnModuleInit {
             url: `/music/${encodeURIComponent(file)}`,
             duration,
             startTimes: metadata.startTimes,
+            difficulty: metadata.difficulty,
           };
         });
     } catch (err) {

@@ -653,6 +653,150 @@ describe('GameService', () => {
     });
   });
 
+  describe('Track difficulty metadata (line 3)', () => {
+    let tmpDir: string;
+    let metadataDir: string;
+    let music: MusicService;
+
+    beforeEach(() => {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'music-difficulty-'));
+      metadataDir = path.join(tmpDir, 'metadata');
+      fs.mkdirSync(metadataDir, { recursive: true });
+      music = new MusicService();
+      (music as any).musicDir = tmpDir;
+    });
+
+    afterEach(() => {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    const writeTrack = (name: string, metadata?: string) => {
+      fs.writeFileSync(path.join(tmpDir, `${name}.mp3`), 'fake-audio');
+      if (metadata !== undefined) {
+        fs.writeFileSync(path.join(metadataDir, `${name}.txt`), metadata, 'utf-8');
+      }
+    };
+
+    const difficultyOf = (name: string) =>
+      music.getAvailableTracks().find((t) => t.title === name)?.difficulty;
+
+    it('reads easy, normal and hard from the third line', () => {
+      writeTrack('facile', 'Artiste\n13, 30\neasy\n');
+      writeTrack('moyenne', 'Artiste\n13, 30\nnormal\n');
+      writeTrack('dure', 'Artiste\n13, 30\nhard\n');
+
+      expect(difficultyOf('facile')).toBe('easy');
+      expect(difficultyOf('moyenne')).toBe('normal');
+      expect(difficultyOf('dure')).toBe('hard');
+    });
+
+    it('ignores case and surrounding spaces', () => {
+      writeTrack('dure', 'Artiste\n13, 30\n  HARD \n');
+      expect(difficultyOf('dure')).toBe('hard');
+    });
+
+    it('defaults to normal when the third line is empty, missing or unknown', () => {
+      writeTrack('vide', 'Artiste\n13, 30\n\n');
+      writeTrack('absente', 'Artiste\n13, 30\n');
+      writeTrack('inconnue', 'Artiste\n13, 30\nextreme\n');
+      writeTrack('sans-fichier');
+
+      expect(difficultyOf('vide')).toBe('normal');
+      expect(difficultyOf('absente')).toBe('normal');
+      expect(difficultyOf('inconnue')).toBe('normal');
+      expect(difficultyOf('sans-fichier')).toBe('normal');
+    });
+
+    it('writes "normal" as the third line of generated metadata files', () => {
+      fs.writeFileSync(path.join(tmpDir, 'nouveau.mp3'), 'fake-audio');
+      music.ensureMetadataFiles();
+
+      const lines = fs
+        .readFileSync(path.join(metadataDir, 'nouveau.txt'), 'utf-8')
+        .split(/\r?\n/);
+      expect(lines[2]).toBe('normal');
+    });
+  });
+
+  describe('Difficulty Bonus Option', () => {
+    const startRound = (
+      difficulty: 'easy' | 'normal' | 'hard' | undefined,
+      difficultyBonusEnabled: boolean,
+    ) => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.difficultyBonusEnabled = difficultyBonusEnabled;
+      game.players = [{ id: 'player-1', name: 'Alice', teamId: null, score: 0 }];
+      game.state = GameState.PLAYING;
+      game.currentRound = 1;
+      game.roundStartTime = Math.floor(Date.now() / 1000);
+      game.tracks = [
+        {
+          id: '1',
+          filename: 'song.mp3',
+          title: 'Song',
+          author: 'Band',
+          url: '/music/song.mp3',
+          difficulty,
+        },
+      ];
+      const client = { id: 'player-1', emit: jest.fn() } as unknown as Socket;
+      service.verifyAnswer(code, 'Song', client);
+      return { game, client };
+    };
+
+    it('is disabled by default and configurable via updateRoomSettings', () => {
+      const code = service.createGame('master-1');
+      let game = service.getGame(code)!;
+      expect(game.difficultyBonusEnabled).toBe(false);
+
+      game = service.updateRoomSettings(code, { difficultyBonusEnabled: true }, 'master-1')!;
+      expect(game.difficultyBonusEnabled).toBe(true);
+
+      game = service.updateRoomSettings(code, { difficultyBonusEnabled: false }, 'master-1')!;
+      expect(game.difficultyBonusEnabled).toBe(false);
+    });
+
+    it('refuses the setting from a non-host', () => {
+      const code = service.createGame('master-1');
+      expect(service.updateRoomSettings(code, { difficultyBonusEnabled: true }, 'intrus')).toBeNull();
+      expect(service.getGame(code)!.difficultyBonusEnabled).toBe(false);
+    });
+
+    it('adds the bonus points on a hard track when enabled', () => {
+      const { game, client } = startRound('hard', true);
+
+      expect(client.emit).toHaveBeenCalledWith(
+        ServerEvents.VALID_ANSWER,
+        expect.objectContaining({ newScore: 150, difficultyBonus: 50 }),
+      );
+      expect(game.players[0].score).toBe(150);
+    });
+
+    it.each(['easy', 'normal', undefined] as const)(
+      'gives no bonus on a %s track even when enabled',
+      (difficulty) => {
+        const { game, client } = startRound(difficulty, true);
+
+        expect(client.emit).toHaveBeenCalledWith(
+          ServerEvents.VALID_ANSWER,
+          expect.objectContaining({ newScore: 100, difficultyBonus: 0 }),
+        );
+        expect(game.players[0].score).toBe(100);
+      },
+    );
+
+    it('gives no bonus on a hard track when the option is disabled', () => {
+      const { game, client } = startRound('hard', false);
+
+      expect(client.emit).toHaveBeenCalledWith(
+        ServerEvents.VALID_ANSWER,
+        expect.objectContaining({ newScore: 100, difficultyBonus: 0 }),
+      );
+      expect(game.players[0].score).toBe(100);
+    });
+  });
+
   describe('Room track history and replay non-duplication', () => {
     const mockTracks = [
       { id: '1', filename: 'song1.mp3', title: 'Song 1', url: '/music/song1.mp3' },

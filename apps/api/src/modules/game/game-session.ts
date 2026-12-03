@@ -13,6 +13,7 @@ export class GameSession {
   gameMode: GameMode;
   teams: Team[];
   artistBonusEnabled: boolean;
+  difficultyBonusEnabled: boolean;
   roundStartTime: number = 0;
   roundDurationSec: number = 30;
   playbackStartSec: number = 0;
@@ -32,6 +33,7 @@ export class GameSession {
     gameMode: GameMode = GameMode.SOLO,
     teams?: Team[],
     artistBonusEnabled: boolean = false,
+    difficultyBonusEnabled: boolean = false,
   ) {
     this.code = code;
     this.state = GameState.LOBBY;
@@ -42,11 +44,17 @@ export class GameSession {
     this.gameMode = gameMode;
     this.teams = teams ? [...teams] : DEFAULT_TEAMS.slice(0, 2).map(t => ({ ...t, score: 0 }));
     this.artistBonusEnabled = artistBonusEnabled;
+    this.difficultyBonusEnabled = difficultyBonusEnabled;
   }
 
   setArtistBonusEnabled(enabled: boolean): boolean {
     this.artistBonusEnabled = Boolean(enabled);
     return this.artistBonusEnabled;
+  }
+
+  setDifficultyBonusEnabled(enabled: boolean): boolean {
+    this.difficultyBonusEnabled = Boolean(enabled);
+    return this.difficultyBonusEnabled;
   }
 
   setTotalRounds(rounds: number): number {

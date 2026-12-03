@@ -3,7 +3,13 @@ import { GameSessionManager } from './game-session.manager';
 import { Server, Socket } from 'socket.io';
 import { GameSession } from './game-session';
 import { GameState } from './game-state';
-import { ServerEvents, GameMode, Team, Player } from '@blindtest/shared';
+import {
+  ServerEvents,
+  GameMode,
+  Team,
+  Player,
+  HARD_TRACK_BONUS_POINTS,
+} from '@blindtest/shared';
 import { MusicService, MusicTrack } from './music.service';
 import { resolveClientId } from './client-id';
 
@@ -69,6 +75,7 @@ export class GameService {
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
+      difficultyBonusEnabled?: boolean;
     },
     clientId: string,
   ) {
@@ -94,6 +101,9 @@ export class GameService {
     }
     if (typeof settings.artistBonusEnabled === 'boolean') {
       game.setArtistBonusEnabled(settings.artistBonusEnabled);
+    }
+    if (typeof settings.difficultyBonusEnabled === 'boolean') {
+      game.setDifficultyBonusEnabled(settings.difficultyBonusEnabled);
     }
 
     return game;
@@ -199,9 +209,15 @@ export class GameService {
       calculatedScore = Math.ceil(100 - 50 * (elapsedTime / (roundTime - 5)));
     }
 
-    console.log(`player : ${player?.name} earned: ${calculatedScore}`);
+    const difficultyBonus = this.getDifficultyBonus(game);
+    const earnedPoints = calculatedScore + difficultyBonus;
 
-    const newScore = (player?.score ?? 0) + calculatedScore;
+    console.log(
+      `player : ${player?.name} earned: ${earnedPoints}` +
+        (difficultyBonus > 0 ? ` (dont ${difficultyBonus} de bonus difficulte)` : ''),
+    );
+
+    const newScore = (player?.score ?? 0) + earnedPoints;
     if (player != null) {
       player.score = newScore;
     }
@@ -216,6 +232,7 @@ export class GameService {
 
     client.emit(ServerEvents.VALID_ANSWER, {
       newScore,
+      difficultyBonus,
       teamScores,
       teamId: player?.teamId,
       correctPlayers,
@@ -240,6 +257,19 @@ export class GameService {
     if (game.haveAllPlayersAnswered()) {
       game.endRoundEarly();
     }
+  }
+
+  /**
+   * Points supplementaires pour un morceau difficile, uniquement si l'option
+   * est activee dans le salon. Un morceau sans niveau est considere "normal".
+   */
+  private getDifficultyBonus(game: GameSession): number {
+    if (!game.difficultyBonusEnabled) {
+      return 0;
+    }
+    return game.getCurrentTrack()?.difficulty === 'hard'
+      ? HARD_TRACK_BONUS_POINTS
+      : 0;
   }
 
   private handleGoodBonusAnswer(client: Socket, game: GameSession, playerId: string) {
@@ -392,6 +422,7 @@ export class GameService {
       gameMode: game.gameMode,
       teams: game.getTeamScores(),
       artistBonusEnabled: game.artistBonusEnabled,
+      difficultyBonusEnabled: game.difficultyBonusEnabled,
     });
 
     await this.sleep(3000);
