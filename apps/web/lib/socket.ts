@@ -1,5 +1,6 @@
 import { Socket } from "socket.io-client";
 import {
+  AudioReadyPayload,
   ClientEvents,
   GameCreatedPayload,
   GameErrorPayload,
@@ -7,6 +8,7 @@ import {
   JoinGamePayload,
   Player,
   ResumeGamePayload,
+  RoundPreparePayload,
   ServerEvents,
   SocketAck,
   Team,
@@ -45,6 +47,7 @@ export interface ServerToClientEvents {
     difficultyBonusEnabled?: boolean;
     audioDistortionEnabled?: boolean;
   }) => void;
+  [ServerEvents.ROUND_PREPARE]: (data: RoundPreparePayload) => void;
   [ServerEvents.ROUND_STARTED]: (data: {
     currentRound: number;
     totalRounds: number;
@@ -134,6 +137,10 @@ export interface ClientToServerEvents {
   ) => void;
   [ClientEvents.START_GAME]: (
     data: { gameCode: string },
+    ack?: (response: SocketAck) => void,
+  ) => void;
+  [ClientEvents.AUDIO_READY]: (
+    data: AudioReadyPayload,
     ack?: (response: SocketAck) => void,
   ) => void;
   [ClientEvents.ANSWER]: (

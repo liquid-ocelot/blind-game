@@ -2,6 +2,7 @@ import { GameState } from "./game-state";
 import { Player } from "./player";
 import { MusicTrack } from "./music.service";
 import { GameMode, Team, DEFAULT_TEAMS } from "@blindtest/shared";
+import type { RoundPreparePayload } from "@blindtest/shared";
 
 export class GameSession {
   code: string;
@@ -18,6 +19,10 @@ export class GameSession {
   roundStartTime: number = 0;
   roundDurationSec: number = 30;
   playbackStartSec: number = 0;
+  /** Derniere manche dont le maitre a confirme avoir charge l'audio. */
+  audioReadyRound: number = 0;
+  /** Annonce de la manche a venir, renvoyee au maitre s'il se reconnecte. */
+  pendingPrepare: RoundPreparePayload | null = null;
   correctPlayersForCurrentRound: Set<string> = new Set();
   correctTeamsForCurrentRound: Set<string> = new Set();
   bonusPlayersForCurrentRound: Set<string> = new Set();
@@ -26,6 +31,7 @@ export class GameSession {
   playedTrackIds: Set<string> = new Set();
   private roundTimer?: NodeJS.Timeout;
   private roundResolver?: () => void;
+  private audioReadyWaiter?: { round: number; resolve: (ready: boolean) => void };
 
   constructor(
     code: string,
@@ -161,6 +167,9 @@ export class GameSession {
     this.bonusPlayersForCurrentRound.clear();
     this.bonusTeamsForCurrentRound.clear();
     this.tracks = [];
+    this.audioReadyRound = 0;
+    this.pendingPrepare = null;
+    this.clearAudioReadyWait();
     if (this.roundTimer) {
       clearTimeout(this.roundTimer);
       this.roundTimer = undefined;
@@ -188,11 +197,58 @@ export class GameSession {
     return this.playedTrackIds.has(trackId);
   }
 
-  getCurrentTrack(): MusicTrack | undefined {
-    if (this.tracks.length === 0 || this.currentRound <= 0) {
+  getTrackForRound(round: number): MusicTrack | undefined {
+    if (this.tracks.length === 0 || round <= 0) {
       return undefined;
     }
-    return this.tracks[(this.currentRound - 1) % this.tracks.length];
+    return this.tracks[(round - 1) % this.tracks.length];
+  }
+
+  getCurrentTrack(): MusicTrack | undefined {
+    return this.getTrackForRound(this.currentRound);
+  }
+
+  /** Le maitre confirme que la piste de `round` est chargee. */
+  markAudioReady(round: number): boolean {
+    if (!Number.isInteger(round) || round <= this.audioReadyRound) {
+      return false;
+    }
+    this.audioReadyRound = round;
+    if (this.audioReadyWaiter && this.audioReadyWaiter.round <= round) {
+      this.audioReadyWaiter.resolve(true);
+    }
+    return true;
+  }
+
+  /**
+   * Attend que le maitre ait charge la piste de `round`. Resout `false` si le
+   * delai expire : la manche demarre alors quand meme, pour ne jamais bloquer
+   * la partie sur un maitre lent ou deconnecte.
+   */
+  waitForAudioReady(round: number, timeoutMs: number): Promise<boolean> {
+    if (this.audioReadyRound >= round) {
+      return Promise.resolve(true);
+    }
+    this.clearAudioReadyWait();
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => {
+        this.audioReadyWaiter = undefined;
+        resolve(false);
+      }, timeoutMs);
+      this.audioReadyWaiter = {
+        round,
+        resolve: (ready: boolean) => {
+          clearTimeout(timer);
+          this.audioReadyWaiter = undefined;
+          resolve(ready);
+        },
+      };
+    });
+  }
+
+  private clearAudioReadyWait() {
+    this.audioReadyWaiter?.resolve(false);
+    this.audioReadyWaiter = undefined;
   }
 
   hasPlayerAnsweredCorrectly(playerId: string): boolean {

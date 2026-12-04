@@ -6,6 +6,7 @@ import {
   Player,
 } from "@blindtest/shared";
 import type {
+  AudioReadyPayload,
   GameErrorPayload,
   GameSyncPayload,
   JoinGamePayload,
@@ -31,6 +32,7 @@ import { ConnectionRegistry } from "./connection-registry";
 import { resolveClientId } from "./client-id";
 import { GameState } from "./game-state";
 import { GameSession } from "./game-session";
+import { masterRoom } from "./rooms";
 
 const DISCONNECT_GRACE_MS = 15_000;
 
@@ -66,6 +68,9 @@ export class GameGateway
     const membership = this.registry.get(clientId);
     if (membership) {
       client.join(this.room(membership.gameCode));
+      if (membership.role === "host") {
+        client.join(masterRoom(membership.gameCode));
+      }
     }
     this.logger.log(`connected ${clientId}`);
   }
@@ -165,8 +170,14 @@ export class GameGateway
       }
       this.detach(client, clientId, code);
       client.join(this.room(code));
+      client.join(masterRoom(code));
       this.registry.remember({ clientId, gameCode: code, role: "host" });
       client.emit(ServerEvents.GAME_SYNC, this.buildSync(game, clientId));
+      // Un maitre qui se reconnecte pendant le compte a rebours doit pouvoir
+      // recharger la piste, sinon la manche attend le delai maximal.
+      if (game.state === GameState.COUNTDOWN && game.pendingPrepare) {
+        client.emit(ServerEvents.ROUND_PREPARE, game.pendingPrepare);
+      }
       return { ok: true };
     }
 
@@ -206,6 +217,7 @@ export class GameGateway
     this.detach(client, clientId);
     const code = this.gameService.createGame(clientId);
     client.join(this.room(code));
+    client.join(masterRoom(code));
     this.registry.remember({ clientId, gameCode: code, role: "host" });
 
     const game = this.gameSessionManager.getGame(code);
@@ -321,6 +333,24 @@ export class GameGateway
     return { ok: true };
   }
 
+  @SubscribeMessage(ClientEvents.AUDIO_READY)
+  handleAudioReady(
+    @MessageBody() data: AudioReadyPayload,
+    @ConnectedSocket() client: Socket,
+  ): SocketAck {
+    const clientId = resolveClientId(client);
+    const code = data?.gameCode?.trim().toUpperCase();
+    const game = code ? this.gameSessionManager.getGame(code) : undefined;
+    if (!game) {
+      return this.fail(client, "GAME_NOT_FOUND", "Ce salon n'existe plus.", ClientEvents.AUDIO_READY);
+    }
+    if (game.masterId !== clientId) {
+      return this.fail(client, "NOT_HOST", "Seul l'hôte diffuse l'audio.", ClientEvents.AUDIO_READY);
+    }
+    game.markAudioReady(Number(data.round));
+    return { ok: true };
+  }
+
   @SubscribeMessage(ClientEvents.ANSWER)
   handleAnswer(
     @MessageBody() data: { gameCode: string; answer: string },
@@ -345,6 +375,7 @@ export class GameGateway
     }
 
     client.leave(this.room(previous.gameCode));
+    client.leave(masterRoom(previous.gameCode));
     this.registry.cancelDisconnect(clientId);
     if (previous.role === "player") {
       this.gameSessionManager.removePlayer(previous.gameCode, clientId);

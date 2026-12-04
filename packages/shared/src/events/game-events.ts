@@ -9,6 +9,8 @@ export const ClientEvents = {
   ANSWER: 'game:answer',
   UPDATE_SETTINGS: 'game:update-settings',
   SELECT_TEAM: 'game:select-team',
+  /** Le maitre a charge la piste annoncee par ROUND_PREPARE et peut la jouer. */
+  AUDIO_READY: 'game:audio-ready',
 } as const;
 
 export const ServerEvents = {
@@ -19,6 +21,8 @@ export const ServerEvents = {
   PLAYER_LEFT: 'game:player-left',
   PLAYERS_UPDATED: 'game:players-updated',
   GAME_STARTED: 'game:started',
+  /** Envoye au maitre seul, pendant le compte a rebours : piste a precharger. */
+  ROUND_PREPARE: 'round:prepare',
   ROUND_STARTED: 'round:started',
   ROUND_COUNTDOWN: 'round:countdown',
   ROUND_ENDED: 'round:ended',
@@ -82,6 +86,19 @@ export interface SyncTrack {
   duration?: number;
   startTimes?: number[];
   difficulty?: TrackDifficulty;
+}
+
+/** Piste de la manche a venir, envoyee au maitre pour qu'il la charge a l'avance. */
+export interface RoundPreparePayload {
+  round: number;
+  track: SyncTrack;
+  /** Position de depart (secondes) : celle qui sera reprise dans ROUND_STARTED. */
+  startTime: number;
+}
+
+export interface AudioReadyPayload {
+  gameCode: string;
+  round: number;
 }
 
 export type SyncGameState =

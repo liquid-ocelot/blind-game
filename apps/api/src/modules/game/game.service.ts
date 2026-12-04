@@ -12,6 +12,11 @@ import {
 } from '@blindtest/shared';
 import { MusicService, MusicTrack } from './music.service';
 import { resolveClientId } from './client-id';
+import { masterRoom } from './rooms';
+import type { RoundPreparePayload } from '@blindtest/shared';
+
+/** Delai maximal d'attente de l'audio du maitre avant de lancer la manche. */
+export const AUDIO_READY_TIMEOUT_MS = 6000;
 
 export function calculateAudioStartTime(
   duration?: number,
@@ -399,6 +404,26 @@ export class GameService {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  /**
+   * Annonce au maitre seul la piste de la manche a venir pour qu'il la charge
+   * pendant le compte a rebours. La position de depart est choisie ici et
+   * reprise telle quelle dans ROUND_STARTED.
+   */
+  private prepareRound(game: GameSession, round: number) {
+    const track = game.getTrackForRound(round);
+    if (!track) {
+      game.pendingPrepare = null;
+      return;
+    }
+    const payload: RoundPreparePayload = {
+      round,
+      track,
+      startTime: calculateAudioStartTime(track.duration, track.startTimes),
+    };
+    game.pendingPrepare = payload;
+    this.server?.to(masterRoom(game.code)).emit(ServerEvents.ROUND_PREPARE, payload);
+  }
+
   async gameLoop(game: GameSession) {
     if (game.state !== GameState.LOBBY && game.state !== GameState.FINISHED) {
       return;
@@ -429,19 +454,25 @@ export class GameService {
       difficultyBonusEnabled: game.difficultyBonusEnabled,
       audioDistortionEnabled: game.audioDistortionEnabled,
     });
+    this.prepareRound(game, 1);
 
     await this.sleep(3000);
 
     // 2. Boucle des rounds
     for (let round = 1; round <= totalRounds; round++) {
+      // Le chrono de la manche ne demarre qu'une fois l'audio pret chez le
+      // maitre (ou apres un delai maximal), pour que le son ne soit pas en retard.
+      await game.waitForAudioReady(round, AUDIO_READY_TIMEOUT_MS);
+
       game.currentRound = round;
       game.state = GameState.PLAYING;
       game.startRound();
       const track = game.getCurrentTrack();
-      const startTime = calculateAudioStartTime(
-        track?.duration,
-        track?.startTimes,
-      );
+      const startTime =
+        game.pendingPrepare?.round === round
+          ? game.pendingPrepare.startTime
+          : calculateAudioStartTime(track?.duration, track?.startTimes);
+      game.pendingPrepare = null;
       game.roundDurationSec = 30;
       game.playbackStartSec = startTime;
 
@@ -488,6 +519,7 @@ export class GameService {
           nextRound: round + 1,
           totalRounds,
         });
+        this.prepareRound(game, round + 1);
         await this.sleep(3000);
       }
     }

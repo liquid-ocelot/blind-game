@@ -21,6 +21,17 @@ const getMusicRootPath = () => {
     ServeStaticModule.forRoot({
       rootPath: getMusicRootPath(),
       serveRoot: '/music',
+      serveStaticOptions: {
+        // Streaming par plages d'octets (Range) : le navigateur ne charge que
+        // l'extrait joue, sans telecharger tout le fichier avant de demarrer.
+        acceptRanges: true,
+        etag: true,
+        lastModified: true,
+        // Revalidation (ETag) plutot que retelechargement quand la piste a deja ete chargee.
+        cacheControl: true,
+        maxAge: '1h',
+        index: false,
+      },
     }),
     GameModule,
   ],

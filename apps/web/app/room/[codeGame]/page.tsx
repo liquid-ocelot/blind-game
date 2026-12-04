@@ -12,14 +12,19 @@ import {
   DEFAULT_TEAMS,
   GameSyncPayload,
   HARD_TRACK_BONUS_POINTS,
+  RoundPreparePayload,
   TrackDifficulty,
 } from "@blindtest/shared";
 import { getApiUrl } from "@/lib/socket";
+import { waitUntilPlayable } from "@/lib/audio-preload";
 import { AudioDistortion, pickRandomEffect } from "@/lib/audio-distortion";
 import JoinQrCode from "@/app/components/JoinQrCode";
 
 /** Durée max d'une manche : 30 s de jeu + 7,5 s de résultats + 3 s de transition. */
 const APPROX_SECONDS_PER_ROUND = 40.5;
+
+/** Délai max de préchargement d'une piste (le serveur patiente un peu plus longtemps). */
+const PREPARE_TIMEOUT_MS = 8000;
 
 function formatApproxDuration(rounds: number): string {
   const totalSeconds = Math.round((rounds || 5) * APPROX_SECONDS_PER_ROUND);
@@ -111,6 +116,8 @@ export default function RoomPage() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const distortionRef = useRef<AudioDistortion | null>(null);
+  // Piste déjà chargée et positionnée pour la manche à venir (voir prepareTrack).
+  const preparedRef = useRef<{ filename: string; startTime: number; distort: boolean } | null>(null);
 
   // Vérification si le client courant est le maître de jeu
   function isMaster(): boolean {
@@ -240,8 +247,9 @@ export default function RoomPage() {
     document.body.removeChild(anchor);
   };
 
-  // Jouer une musique donnée (utilise le Blob téléchargé si disponible ou l'URL directe)
-  const playTrack = useCallback((
+  // Charge une musique dans le lecteur (Blob téléchargé si disponible, sinon
+  // streaming par l'URL directe), la positionne et prépare l'effet, sans lancer la lecture.
+  const loadTrack = useCallback((
     track: MusicTrack,
     startTime: number = 0,
     options: { distort?: boolean } = {},
@@ -292,13 +300,46 @@ export default function RoomPage() {
     }
 
     setActiveTrack(track);
-    audio.play().catch((err) => {
+  }, [downloadedBlobs]);
+
+  // Jouer une musique donnée
+  const playTrack = useCallback((
+    track: MusicTrack,
+    startTime: number = 0,
+    options: { distort?: boolean } = {},
+  ) => {
+    if (!audioRef.current) return;
+    loadTrack(track, startTime, options);
+    audioRef.current.play().catch((err) => {
       console.warn('Autoplay bloqué ou erreur de lecture audio :', err);
     });
-  }, [downloadedBlobs]);
+  }, [loadTrack]);
+
+  // Précharge la piste de la manche à venir : elle est chargée et positionnée
+  // pendant le compte à rebours, la lecture démarre ensuite instantanément.
+  const prepareTrack = useCallback(async (
+    track: MusicTrack,
+    startTime: number,
+    options: { distort?: boolean } = {},
+  ): Promise<boolean> => {
+    const audio = audioRef.current;
+    if (!audio) return false;
+    preparedRef.current = null;
+    loadTrack(track, startTime, options);
+    const ready = await waitUntilPlayable(audio, PREPARE_TIMEOUT_MS);
+    if (ready) {
+      preparedRef.current = {
+        filename: track.filename,
+        startTime,
+        distort: Boolean(options.distort),
+      };
+    }
+    return ready;
+  }, [loadTrack]);
 
   // Arrêter la lecture
   const stopAudio = useCallback(() => {
+    preparedRef.current = null;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -559,10 +600,35 @@ export default function RoomPage() {
         const startTime = typeof data.startTime === 'number'
           ? data.startTime
           : Math.floor(Math.random() * 21) + 10;
-        playTrack(roundTrack, startTime, {
-          distort: useGameStore.getState().audioDistortionEnabled,
-        });
+        const distort = useGameStore.getState().audioDistortionEnabled;
+        const prepared = preparedRef.current;
+        preparedRef.current = null;
+        if (
+          prepared &&
+          audioRef.current &&
+          prepared.filename === roundTrack.filename &&
+          prepared.startTime === startTime &&
+          prepared.distort === distort
+        ) {
+          // Piste déjà chargée pendant le compte à rebours : départ immédiat.
+          audioRef.current.play().catch((err) => {
+            console.warn('Autoplay bloqué ou erreur de lecture audio :', err);
+          });
+        } else {
+          playTrack(roundTrack, startTime, { distort });
+        }
       }
+    }
+
+    // Le serveur annonce (au maître seul) la prochaine piste : on la charge,
+    // puis on confirme qu'elle est prête pour que la manche puisse démarrer.
+    async function onRoundPrepare(data: RoundPreparePayload) {
+      if (!data?.track?.filename) return;
+      await prepareTrack(data.track as MusicTrack, data.startTime, {
+        distort: useGameStore.getState().audioDistortionEnabled,
+      });
+      // Même en cas d'échec : la lecture se fera alors au démarrage de la manche.
+      socket?.emit(ClientEvents.AUDIO_READY, { gameCode: codeGame, round: data.round });
     }
 
     function onRoundEnded(data: {
@@ -718,6 +784,7 @@ export default function RoomPage() {
     socket.on(ServerEvents.PLAYER_UPDATED, onPlayerUpdated);
     socket.on(ServerEvents.PLAYERS_UPDATED, onPlayersUpdated);
     socket.on(ServerEvents.GAME_STARTED, onGameStarted);
+    socket.on(ServerEvents.ROUND_PREPARE, onRoundPrepare);
     socket.on(ServerEvents.ROUND_STARTED, onRoundStarted);
     socket.on(ServerEvents.ROUND_COUNTDOWN, onRoundCountdown);
     socket.on(ServerEvents.ROUND_ENDED, onRoundEnded);
@@ -731,6 +798,7 @@ export default function RoomPage() {
       socket.off(ServerEvents.PLAYER_UPDATED, onPlayerUpdated);
       socket.off(ServerEvents.PLAYERS_UPDATED, onPlayersUpdated);
       socket.off(ServerEvents.GAME_STARTED, onGameStarted);
+      socket.off(ServerEvents.ROUND_PREPARE, onRoundPrepare);
       socket.off(ServerEvents.ROUND_STARTED, onRoundStarted);
       socket.off(ServerEvents.ROUND_COUNTDOWN, onRoundCountdown);
       socket.off(ServerEvents.ROUND_ENDED, onRoundEnded);
@@ -754,7 +822,9 @@ export default function RoomPage() {
     setDifficultyBonusEnabled,
     setAudioDistortionEnabled,
     setCode,
+    codeGame,
     playTrack,
+    prepareTrack,
     stopAudio,
     setCorrectPlayers,
     setCorrectTeams,
