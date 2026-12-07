@@ -46,6 +46,7 @@ export interface ServerToClientEvents {
     artistBonusEnabled?: boolean;
     difficultyBonusEnabled?: boolean;
     audioDistortionEnabled?: boolean;
+    mashupEnabled?: boolean;
   }) => void;
   [ServerEvents.ROUND_PREPARE]: (data: RoundPreparePayload) => void;
   [ServerEvents.ROUND_STARTED]: (data: {
@@ -55,6 +56,14 @@ export interface ServerToClientEvents {
     track?: SocketTrack;
     musicUrl?: string;
     startTime?: number;
+    mashupTrack?: SocketTrack | null;
+    mashupStartTime?: number;
+    mashupEnabled?: boolean;
+    songsRequired?: number;
+    mashupFoundByPlayer?: Record<string, number>;
+    mashupFoundByTeam?: Record<string, number>;
+    mashupBonusByPlayer?: Record<string, number>;
+    mashupBonusByTeam?: Record<string, number>;
     gameMode?: GameMode;
     teams?: Team[];
     artistBonusEnabled?: boolean;
@@ -68,9 +77,11 @@ export interface ServerToClientEvents {
     currentRound: number;
     players: Player[];
     track?: SocketTrack;
+    mashupTrack?: SocketTrack | null;
     gameMode?: GameMode;
     teams?: Team[];
     artistBonusEnabled?: boolean;
+    mashupEnabled?: boolean;
     correctPlayers?: string[];
     correctTeams?: string[];
     bonusPlayers?: string[];
@@ -85,6 +96,12 @@ export interface ServerToClientEvents {
     correctTeams?: string[];
     bonusPlayers?: string[];
     bonusTeams?: string[];
+    mashupEnabled?: boolean;
+    songsRequired?: number;
+    mashupFoundByPlayer?: Record<string, number>;
+    mashupFoundByTeam?: Record<string, number>;
+    mashupBonusByPlayer?: Record<string, number>;
+    mashupBonusByTeam?: Record<string, number>;
   }) => void;
   [ServerEvents.VALID_ANSWER]: (data: {
     newScore: number;
@@ -96,6 +113,12 @@ export interface ServerToClientEvents {
     bonusPlayers?: string[];
     bonusTeams?: string[];
     artistBonusEnabled?: boolean;
+    mashupEnabled?: boolean;
+    songsRequired?: number;
+    mashupFoundByPlayer?: Record<string, number>;
+    mashupFoundByTeam?: Record<string, number>;
+    mashupBonusByPlayer?: Record<string, number>;
+    mashupBonusByTeam?: Record<string, number>;
   }) => void;
   [ServerEvents.BONUS_VALID_ANSWER]: (data: {
     newScore: number;
@@ -107,6 +130,12 @@ export interface ServerToClientEvents {
     bonusPlayers?: string[];
     bonusTeams?: string[];
     artistBonusEnabled?: boolean;
+    mashupEnabled?: boolean;
+    songsRequired?: number;
+    mashupFoundByPlayer?: Record<string, number>;
+    mashupFoundByTeam?: Record<string, number>;
+    mashupBonusByPlayer?: Record<string, number>;
+    mashupBonusByTeam?: Record<string, number>;
   }) => void;
   [ServerEvents.GAME_FINISHED]: (data: {
     players: Player[];
@@ -120,6 +149,7 @@ export interface ServerToClientEvents {
     artistBonusEnabled?: boolean;
     difficultyBonusEnabled?: boolean;
     audioDistortionEnabled?: boolean;
+    mashupEnabled?: boolean;
   }) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
 }
@@ -155,6 +185,7 @@ export interface ClientToServerEvents {
     artistBonusEnabled?: boolean;
     difficultyBonusEnabled?: boolean;
     audioDistortionEnabled?: boolean;
+    mashupEnabled?: boolean;
   }) => void;
   [ClientEvents.SELECT_TEAM]: (data: {
     gameCode: string;

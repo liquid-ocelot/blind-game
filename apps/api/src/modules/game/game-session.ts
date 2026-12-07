@@ -2,7 +2,7 @@ import { GameState } from "./game-state";
 import { Player } from "./player";
 import { MusicTrack } from "./music.service";
 import { GameMode, Team, DEFAULT_TEAMS } from "@blindtest/shared";
-import type { RoundPreparePayload } from "@blindtest/shared";
+import type { FoundCountMap, RoundPreparePayload } from "@blindtest/shared";
 
 export class GameSession {
   code: string;
@@ -16,6 +16,10 @@ export class GameSession {
   artistBonusEnabled: boolean;
   difficultyBonusEnabled: boolean;
   audioDistortionEnabled: boolean = false;
+  /** Deux morceaux joués ensemble : un score par titre trouvé. */
+  mashupEnabled: boolean = false;
+  mashupTracks: MusicTrack[] = [];
+  mashupPlaybackStartSec: number = 0;
   roundStartTime: number = 0;
   roundDurationSec: number = 30;
   playbackStartSec: number = 0;
@@ -29,6 +33,11 @@ export class GameSession {
   bonusTeamsForCurrentRound: Set<string> = new Set();
   tracks: MusicTrack[] = [];
   playedTrackIds: Set<string> = new Set();
+  /** Slots trouvés sur la manche : 0 = première piste, 1 = seconde piste du mashup. */
+  private mashupFoundByPlayer = new Map<string, Set<number>>();
+  private mashupFoundByTeam = new Map<string, Set<number>>();
+  private mashupBonusByPlayer = new Map<string, Set<number>>();
+  private mashupBonusByTeam = new Map<string, Set<number>>();
   private roundTimer?: NodeJS.Timeout;
   private roundResolver?: () => void;
   private audioReadyWaiter?: { round: number; resolve: (ready: boolean) => void };
@@ -67,6 +76,11 @@ export class GameSession {
   setAudioDistortionEnabled(enabled: boolean): boolean {
     this.audioDistortionEnabled = Boolean(enabled);
     return this.audioDistortionEnabled;
+  }
+
+  setMashupEnabled(enabled: boolean): boolean {
+    this.mashupEnabled = Boolean(enabled);
+    return this.mashupEnabled;
   }
 
   setTotalRounds(rounds: number): number {
@@ -157,6 +171,7 @@ export class GameSession {
     this.correctTeamsForCurrentRound.clear();
     this.bonusPlayersForCurrentRound.clear();
     this.bonusTeamsForCurrentRound.clear();
+    this.clearMashupProgress();
   }
 
   resetGame() {
@@ -167,6 +182,9 @@ export class GameSession {
     this.bonusPlayersForCurrentRound.clear();
     this.bonusTeamsForCurrentRound.clear();
     this.tracks = [];
+    this.mashupTracks = [];
+    this.mashupPlaybackStartSec = 0;
+    this.clearMashupProgress();
     this.audioReadyRound = 0;
     this.pendingPrepare = null;
     this.clearAudioReadyWait();
@@ -206,6 +224,146 @@ export class GameSession {
 
   getCurrentTrack(): MusicTrack | undefined {
     return this.getTrackForRound(this.currentRound);
+  }
+
+  getMashupTrackForRound(round: number): MusicTrack | undefined {
+    if (!this.mashupEnabled || round <= 0) {
+      return undefined;
+    }
+    const track = this.mashupTracks[round - 1];
+    const primary = this.getTrackForRound(round);
+    if (!track || (primary && this.trackKey(track) === this.trackKey(primary))) {
+      return undefined;
+    }
+    return track;
+  }
+
+  getCurrentMashupTrack(): MusicTrack | undefined {
+    return this.getMashupTrackForRound(this.currentRound);
+  }
+
+  /** 2 quand le mashup a bien deux pistes distinctes, 1 sinon. */
+  mashupSlotCount(): number {
+    return this.getCurrentMashupTrack() ? 2 : 1;
+  }
+
+  canScoreMashupSlot(playerId: string, slot: number): boolean {
+    if (slot < 0 || slot >= this.mashupSlotCount()) {
+      return false;
+    }
+    if (this.mashupFoundByPlayer.get(playerId)?.has(slot)) {
+      return false;
+    }
+    const player = this.players.find((p) => p.id === playerId);
+    if (this.gameMode === GameMode.TEAM && player?.teamId) {
+      if (this.mashupFoundByTeam.get(player.teamId)?.has(slot)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  canScoreMashupBonus(playerId: string, slot: number): boolean {
+    if (!this.artistBonusEnabled || slot < 0 || slot >= this.mashupSlotCount()) {
+      return false;
+    }
+    const player = this.players.find((p) => p.id === playerId);
+    if (!player) {
+      return false;
+    }
+    const titleFound =
+      this.gameMode === GameMode.TEAM && player.teamId
+        ? this.mashupFoundByTeam.get(player.teamId)?.has(slot) ?? false
+        : this.mashupFoundByPlayer.get(playerId)?.has(slot) ?? false;
+    if (!titleFound) {
+      return false;
+    }
+    if (this.mashupBonusByPlayer.get(playerId)?.has(slot)) {
+      return false;
+    }
+    if (this.gameMode === GameMode.TEAM && player.teamId) {
+      if (this.mashupBonusByTeam.get(player.teamId)?.has(slot)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  recordMashupSlot(playerId: string, slot: number) {
+    this.addSlot(this.mashupFoundByPlayer, playerId, slot);
+    const player = this.players.find((p) => p.id === playerId);
+    if (player?.teamId) {
+      this.addSlot(this.mashupFoundByTeam, player.teamId, slot);
+    }
+    const required = this.mashupSlotCount();
+    if ((this.mashupFoundByPlayer.get(playerId)?.size ?? 0) >= required) {
+      this.correctPlayersForCurrentRound.add(playerId);
+    }
+    if (
+      player?.teamId &&
+      (this.mashupFoundByTeam.get(player.teamId)?.size ?? 0) >= required
+    ) {
+      this.correctTeamsForCurrentRound.add(player.teamId);
+    }
+  }
+
+  recordMashupBonus(playerId: string, slot: number) {
+    this.addSlot(this.mashupBonusByPlayer, playerId, slot);
+    const player = this.players.find((p) => p.id === playerId);
+    if (player?.teamId) {
+      this.addSlot(this.mashupBonusByTeam, player.teamId, slot);
+    }
+    const required = this.mashupSlotCount();
+    if ((this.mashupBonusByPlayer.get(playerId)?.size ?? 0) >= required) {
+      this.bonusPlayersForCurrentRound.add(playerId);
+    }
+    if (
+      player?.teamId &&
+      (this.mashupBonusByTeam.get(player.teamId)?.size ?? 0) >= required
+    ) {
+      this.bonusTeamsForCurrentRound.add(player.teamId);
+    }
+  }
+
+  mashupFoundCounts(): FoundCountMap {
+    return this.countMap(this.mashupFoundByPlayer);
+  }
+
+  mashupTeamFoundCounts(): FoundCountMap {
+    return this.countMap(this.mashupFoundByTeam);
+  }
+
+  mashupBonusCounts(): FoundCountMap {
+    return this.countMap(this.mashupBonusByPlayer);
+  }
+
+  mashupTeamBonusCounts(): FoundCountMap {
+    return this.countMap(this.mashupBonusByTeam);
+  }
+
+  private trackKey(track: MusicTrack): string {
+    return track.filename || track.id || track.title || track.url || "";
+  }
+
+  private addSlot(target: Map<string, Set<number>>, id: string, slot: number) {
+    const slots = target.get(id) ?? new Set<number>();
+    slots.add(slot);
+    target.set(id, slots);
+  }
+
+  private countMap(source: Map<string, Set<number>>): FoundCountMap {
+    const counts: FoundCountMap = {};
+    for (const [id, slots] of source) {
+      counts[id] = slots.size;
+    }
+    return counts;
+  }
+
+  private clearMashupProgress() {
+    this.mashupFoundByPlayer.clear();
+    this.mashupFoundByTeam.clear();
+    this.mashupBonusByPlayer.clear();
+    this.mashupBonusByTeam.clear();
   }
 
   /** Le maitre confirme que la piste de `round` est chargee. */
@@ -268,6 +426,15 @@ export class GameSession {
   }
 
   canPlayerAnswer(playerId: string): boolean {
+    if (this.mashupEnabled && this.getCurrentMashupTrack()) {
+      for (let slot = 0; slot < this.mashupSlotCount(); slot++) {
+        if (this.canScoreMashupSlot(playerId, slot)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     if (this.correctPlayersForCurrentRound.has(playerId)) {
       return false;
     }
@@ -284,6 +451,15 @@ export class GameSession {
 
   canPlayerAnswerBonus(playerId: string): boolean {
     if (!this.artistBonusEnabled) {
+      return false;
+    }
+
+    if (this.mashupEnabled && this.getCurrentMashupTrack()) {
+      for (let slot = 0; slot < this.mashupSlotCount(); slot++) {
+        if (this.canScoreMashupBonus(playerId, slot)) {
+          return true;
+        }
+      }
       return false;
     }
 

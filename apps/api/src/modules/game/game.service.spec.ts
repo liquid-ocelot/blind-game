@@ -940,4 +940,196 @@ describe('GameService', () => {
       expect(game2.playedTrackIds.size).toBe(0);
     });
   });
+
+  describe('Mashup mode', () => {
+    function startMashup() {
+      const code = sessionManager.createGame('master-1');
+      const game = sessionManager.getGame(code)!;
+      game.state = GameState.PLAYING;
+      game.currentRound = 1;
+      game.mashupEnabled = true;
+      game.tracks = [
+        {
+          id: '1',
+          filename: 'billie.mp3',
+          title: 'Billie Jean',
+          author: 'Michael Jackson',
+          url: '/music/billie.mp3',
+          difficulty: 'normal',
+        },
+      ];
+      game.mashupTracks = [
+        {
+          id: '2',
+          filename: 'africa.mp3',
+          title: 'Africa',
+          author: 'Toto',
+          url: '/music/africa.mp3',
+          difficulty: 'hard',
+        },
+      ];
+      game.players = [{ id: 'client-1', name: 'Alice', score: 0 }];
+      game.startRound();
+      const client = { id: 'client-1', emit: jest.fn() } as unknown as Socket;
+      return { code, game, client };
+    }
+
+    it('is disabled by default and configurable by the host', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      expect(game.mashupEnabled).toBe(false);
+
+      service.updateRoomSettings(code, { mashupEnabled: true }, 'master-1');
+      expect(game.mashupEnabled).toBe(true);
+      expect(service.updateRoomSettings(code, { mashupEnabled: true }, 'intrus')).toBeNull();
+    });
+
+    it('awards points for each song and keeps the round open after the first one', () => {
+      const { code, game, client } = startMashup();
+
+      service.verifyAnswer(code, 'Billie Jean', client);
+      const afterFirst = game.players[0].score ?? 0;
+      expect(afterFirst).toBeGreaterThan(0);
+      expect(game.hasPlayerAnsweredCorrectly('client-1')).toBe(false);
+      expect(game.mashupFoundCounts()['client-1']).toBe(1);
+      expect(game.canPlayerAnswer('client-1')).toBe(true);
+
+      service.verifyAnswer(code, 'Africa', client);
+      expect(game.players[0].score).toBeGreaterThan(afterFirst);
+      expect(game.hasPlayerAnsweredCorrectly('client-1')).toBe(true);
+      expect(game.mashupFoundCounts()['client-1']).toBe(2);
+      expect(game.canPlayerAnswer('client-1')).toBe(false);
+    });
+
+    it('does not score the same song twice', () => {
+      const { code, game, client } = startMashup();
+
+      service.verifyAnswer(code, 'Billie Jean', client);
+      const score = game.players[0].score;
+      service.verifyAnswer(code, 'Billie Jean', client);
+
+      expect(game.players[0].score).toBe(score);
+      expect(client.emit).toHaveBeenCalledTimes(1);
+    });
+
+    it('scores both songs when one answer contains the two titles', () => {
+      const { code, game, client } = startMashup();
+
+      service.verifyAnswer(code, 'Billie Jean Africa', client);
+
+      expect(game.mashupFoundCounts()['client-1']).toBe(2);
+      expect(game.hasPlayerAnsweredCorrectly('client-1')).toBe(true);
+      expect(client.emit).toHaveBeenCalledTimes(2);
+    });
+
+    it('adds the difficulty bonus of the guessed track only', () => {
+      const { code, game, client } = startMashup();
+      game.difficultyBonusEnabled = true;
+
+      service.verifyAnswer(code, 'Billie Jean', client);
+      expect(client.emit).toHaveBeenCalledWith(
+        ServerEvents.VALID_ANSWER,
+        expect.objectContaining({ difficultyBonus: 0 }),
+      );
+
+      service.verifyAnswer(code, 'Africa', client);
+      expect(client.emit).toHaveBeenLastCalledWith(
+        ServerEvents.VALID_ANSWER,
+        expect.objectContaining({ difficultyBonus: 50 }),
+      );
+    });
+
+    it('lets a teammate score the song the team has not found yet', () => {
+      const { code, game } = startMashup();
+      game.gameMode = GameMode.TEAM;
+      game.players = [
+        { id: 'client-1', name: 'Alice', score: 0, teamId: 'team-red' },
+        { id: 'client-2', name: 'Bob', score: 0, teamId: 'team-red' },
+      ];
+      const alice = { id: 'client-1', emit: jest.fn() } as unknown as Socket;
+      const bob = { id: 'client-2', emit: jest.fn() } as unknown as Socket;
+
+      service.verifyAnswer(code, 'Billie Jean', alice);
+      service.verifyAnswer(code, 'Billie Jean', bob);
+      expect(game.players[1].score).toBe(0);
+
+      service.verifyAnswer(code, 'Africa', bob);
+      expect(game.players[1].score).toBeGreaterThan(0);
+      expect(game.mashupTeamFoundCounts()['team-red']).toBe(2);
+      expect(game.hasTeamAnsweredCorrectly('team-red')).toBe(true);
+      expect(game.canPlayerAnswer('client-1')).toBe(false);
+    });
+
+    it('ends the round only once every player has found both songs', () => {
+      const { code, game, client } = startMashup();
+      game.players.push({ id: 'client-2', name: 'Bob', score: 0 });
+      const bob = { id: 'client-2', emit: jest.fn() } as unknown as Socket;
+
+      service.verifyAnswer(code, 'Billie Jean', client);
+      service.verifyAnswer(code, 'Africa', client);
+      expect(game.haveAllPlayersAnswered()).toBe(false);
+
+      service.verifyAnswer(code, 'Africa', bob);
+      service.verifyAnswer(code, 'Billie Jean', bob);
+      expect(game.haveAllPlayersAnswered()).toBe(true);
+    });
+
+    it('scores each artist bonus separately', () => {
+      const { code, game, client } = startMashup();
+      game.artistBonusEnabled = true;
+
+      service.verifyAnswer(code, 'Michael Jackson', client);
+      expect(game.players[0].score).toBe(0);
+
+      service.verifyAnswer(code, 'Billie Jean', client);
+      service.verifyAnswer(code, 'Michael Jackson', client);
+      expect(game.mashupBonusCounts()['client-1']).toBe(1);
+      expect(game.haveAllPlayersAnswered()).toBe(false);
+
+      service.verifyAnswer(code, 'Africa', client);
+      service.verifyAnswer(code, 'Toto', client);
+      expect(game.mashupBonusCounts()['client-1']).toBe(2);
+      expect(game.hasPlayerAnsweredBonus('client-1')).toBe(true);
+      expect(game.haveAllPlayersAnswered()).toBe(true);
+    });
+
+    it('pairs two different tracks per round', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.mashupEnabled = true;
+      game.totalRounds = 2;
+
+      const catalog = [
+        { id: '1', filename: 'a.mp3', title: 'A', url: '/a' },
+        { id: '2', filename: 'b.mp3', title: 'B', url: '/b' },
+        { id: '3', filename: 'c.mp3', title: 'C', url: '/c' },
+        { id: '4', filename: 'd.mp3', title: 'D', url: '/d' },
+      ];
+      service.assignRoundTracks(game, catalog);
+
+      expect(game.tracks).toHaveLength(2);
+      expect(game.mashupTracks[0]).toBeDefined();
+      expect(game.mashupTracks[1]).toBeDefined();
+      for (let i = 0; i < 2; i++) {
+        expect(service.getTrackIdentifier(game.tracks[i])).not.toBe(
+          service.getTrackIdentifier(game.mashupTracks[i]),
+        );
+      }
+    });
+
+    it('plays a single track when the catalog has only one song', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.mashupEnabled = true;
+      game.totalRounds = 5;
+      game.currentRound = 1;
+      service.assignRoundTracks(game, [
+        { id: '1', filename: 'only.mp3', title: 'Only', url: '/only' },
+      ]);
+
+      expect(game.tracks.length).toBeGreaterThan(0);
+      expect(game.getCurrentMashupTrack()).toBeUndefined();
+      expect(game.mashupSlotCount()).toBe(1);
+    });
+  });
 });

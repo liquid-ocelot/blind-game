@@ -47,6 +47,14 @@ export default function PlayPage() {
     setDifficultyBonusEnabled,
     audioDistortionEnabled,
     setAudioDistortionEnabled,
+    mashupEnabled,
+    setMashupEnabled,
+    songsRequired,
+    mashupFoundByPlayer,
+    mashupFoundByTeam,
+    mashupBonusByPlayer,
+    mashupBonusByTeam,
+    setMashupProgress,
     correctPlayers,
     correctTeams,
     bonusPlayers,
@@ -71,6 +79,7 @@ export default function PlayPage() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [hasAnsweredCorrectly, setHasAnsweredCorrectly] = useState(false);
   const [hasBonusAnswered, setHasBonusAnswered] = useState(false);
+  const [revealedTracks, setRevealedTracks] = useState<{ title: string; author?: string }[]>([]);
   // Copie figee des resultats : le podium reste identique meme si l'hote change
   // la configuration de la room avant de relancer une partie.
   const [finalResults, setFinalResults] = useState<{
@@ -194,6 +203,34 @@ export default function PlayPage() {
       }
     }
 
+    function applyMashup(data: {
+      mashupEnabled?: boolean;
+      songsRequired?: number;
+      mashupFoundByPlayer?: Record<string, number>;
+      mashupFoundByTeam?: Record<string, number>;
+      mashupBonusByPlayer?: Record<string, number>;
+      mashupBonusByTeam?: Record<string, number>;
+    }) {
+      if (typeof data.mashupEnabled === 'boolean') {
+        setMashupEnabled(data.mashupEnabled);
+      }
+      if (
+        data.mashupFoundByPlayer ||
+        data.mashupFoundByTeam ||
+        data.mashupBonusByPlayer ||
+        data.mashupBonusByTeam ||
+        typeof data.songsRequired === 'number'
+      ) {
+        setMashupProgress({
+          mashupFoundByPlayer: data.mashupFoundByPlayer,
+          mashupFoundByTeam: data.mashupFoundByTeam,
+          mashupBonusByPlayer: data.mashupBonusByPlayer,
+          mashupBonusByTeam: data.mashupBonusByTeam,
+          songsRequired: data.songsRequired,
+        });
+      }
+    }
+
     function onGameStarted(data: {
       code: string;
       totalRounds: number;
@@ -203,11 +240,15 @@ export default function PlayPage() {
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
+      mashupEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
+      }
+      if (typeof data?.mashupEnabled === 'boolean') {
+        setMashupEnabled(data.mashupEnabled);
       }
       setHasAnsweredCorrectly(false);
       setHasBonusAnswered(false);
@@ -216,6 +257,7 @@ export default function PlayPage() {
       setSubmittedBonusAnswer(null);
       setAnswer('');
       setArtistAnswer('');
+      setRevealedTracks([]);
       if (data?.code) {
         setCode(data.code);
       }
@@ -248,6 +290,12 @@ export default function PlayPage() {
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
+      mashupEnabled?: boolean;
+      songsRequired?: number;
+      mashupFoundByPlayer?: Record<string, number>;
+      mashupFoundByTeam?: Record<string, number>;
+      mashupBonusByPlayer?: Record<string, number>;
+      mashupBonusByTeam?: Record<string, number>;
       correctPlayers?: string[];
       correctTeams?: string[];
       bonusPlayers?: string[];
@@ -268,6 +316,15 @@ export default function PlayPage() {
       setArtistAnswer('');
       setHasAnsweredCorrectly(false);
       setHasBonusAnswered(false);
+      setRevealedTracks([]);
+      applyMashup({
+        mashupEnabled: data.mashupEnabled,
+        songsRequired: data.songsRequired,
+        mashupFoundByPlayer: data.mashupFoundByPlayer ?? {},
+        mashupFoundByTeam: data.mashupFoundByTeam ?? {},
+        mashupBonusByPlayer: data.mashupBonusByPlayer ?? {},
+        mashupBonusByTeam: data.mashupBonusByTeam ?? {},
+      });
       setCorrectPlayers(data?.correctPlayers || []);
       setCorrectTeams(data?.correctTeams || []);
       setBonusPlayers(data?.bonusPlayers || []);
@@ -277,6 +334,8 @@ export default function PlayPage() {
     function onRoundEnded(data: {
       currentRound: number;
       players: Player[];
+      track?: { title?: string; author?: string; artist?: string };
+      mashupTrack?: { title?: string; author?: string; artist?: string } | null;
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
@@ -284,6 +343,17 @@ export default function PlayPage() {
       setState(GameState.RESULTS);
       setHasAnsweredCorrectly(false);
       setHasBonusAnswered(false);
+      const titles: { title: string; author?: string }[] = [];
+      if (data.track?.title) {
+        titles.push({ title: data.track.title, author: data.track.author || data.track.artist });
+      }
+      if (data.mashupTrack?.title) {
+        titles.push({
+          title: data.mashupTrack.title,
+          author: data.mashupTrack.author || data.mashupTrack.artist,
+        });
+      }
+      setRevealedTracks(titles);
       clearCorrectAnswers();
       if (data?.players) {
         setPlayers(data.players);
@@ -319,7 +389,14 @@ export default function PlayPage() {
       correctTeams?: string[];
       bonusPlayers?: string[];
       bonusTeams?: string[];
+      mashupEnabled?: boolean;
+      songsRequired?: number;
+      mashupFoundByPlayer?: Record<string, number>;
+      mashupFoundByTeam?: Record<string, number>;
+      mashupBonusByPlayer?: Record<string, number>;
+      mashupBonusByTeam?: Record<string, number>;
     }) {
+      applyMashup(data);
       if (data?.players) {
         setPlayers(data.players);
       }
@@ -374,9 +451,18 @@ export default function PlayPage() {
       bonusPlayers?: string[];
       bonusTeams?: string[];
       artistBonusEnabled?: boolean;
+      mashupEnabled?: boolean;
+      songsRequired?: number;
+      mashupFoundByPlayer?: Record<string, number>;
+      mashupFoundByTeam?: Record<string, number>;
+      mashupBonusByPlayer?: Record<string, number>;
+      mashupBonusByTeam?: Record<string, number>;
     }) {
       console.log(data.newScore);
-      setHasAnsweredCorrectly(true);
+      applyMashup(data);
+      if (!data.mashupEnabled) {
+        setHasAnsweredCorrectly(true);
+      }
       if (clientId) {
         updateScore(clientId, data.newScore);
       }
@@ -409,9 +495,18 @@ export default function PlayPage() {
       bonusPlayers?: string[];
       bonusTeams?: string[];
       artistBonusEnabled?: boolean;
+      mashupEnabled?: boolean;
+      songsRequired?: number;
+      mashupFoundByPlayer?: Record<string, number>;
+      mashupFoundByTeam?: Record<string, number>;
+      mashupBonusByPlayer?: Record<string, number>;
+      mashupBonusByTeam?: Record<string, number>;
     }) {
       console.log('Bonus answer valid:', data);
-      setHasBonusAnswered(true);
+      applyMashup(data);
+      if (!data.mashupEnabled) {
+        setHasBonusAnswered(true);
+      }
       if (clientId) {
         updateScore(clientId, data.newScore);
       }
@@ -442,9 +537,13 @@ export default function PlayPage() {
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
+      mashupEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
+      }
+      if (typeof data?.mashupEnabled === 'boolean') {
+        setMashupEnabled(data.mashupEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -464,6 +563,27 @@ export default function PlayPage() {
     }
 
     function onSync(data: GameSyncPayload) {
+      setMashupEnabled(data.mashupEnabled);
+      setMashupProgress({
+        mashupFoundByPlayer: data.mashupFoundByPlayer,
+        mashupFoundByTeam: data.mashupFoundByTeam,
+        mashupBonusByPlayer: data.mashupBonusByPlayer,
+        mashupBonusByTeam: data.mashupBonusByTeam,
+        songsRequired: data.songsRequired,
+      });
+      if (data.state === 'RESULTS') {
+        const titles: { title: string; author?: string }[] = [];
+        if (data.track?.title) {
+          titles.push({ title: data.track.title, author: data.track.author || data.track.artist });
+        }
+        if (data.mashupTrack?.title) {
+          titles.push({
+            title: data.mashupTrack.title,
+            author: data.mashupTrack.author || data.mashupTrack.artist,
+          });
+        }
+        setRevealedTracks(titles);
+      }
       setFinalResults(
         data.state === 'FINISHED'
           ? { players: data.players, gameMode: data.gameMode, teams: data.teams }
@@ -523,6 +643,8 @@ export default function PlayPage() {
     setArtistBonusEnabled,
     setDifficultyBonusEnabled,
     setAudioDistortionEnabled,
+    setMashupEnabled,
+    setMashupProgress,
     setPlayers,
     addPlayer,
     updatePlayer,
@@ -551,6 +673,20 @@ export default function PlayPage() {
   const isTeammateAnswered = isMyTeamAnswered && !hasAnsweredCorrectly;
 
   const isMainFound = hasAnsweredCorrectly || isMyTeamAnswered;
+
+  const requiredSongs = mashupEnabled ? Math.max(songsRequired, 1) : 1;
+  const personalFound = clientId ? mashupFoundByPlayer[clientId] ?? 0 : 0;
+  const teamFound = currentPlayer?.teamId ? mashupFoundByTeam[currentPlayer.teamId] ?? 0 : 0;
+  const songsFound =
+    gameMode === GameMode.TEAM && currentPlayer?.teamId ? teamFound : personalFound;
+  const personalBonus = clientId ? mashupBonusByPlayer[clientId] ?? 0 : 0;
+  const teamBonus = currentPlayer?.teamId ? mashupBonusByTeam[currentPlayer.teamId] ?? 0 : 0;
+  const mashupBonusFound =
+    gameMode === GameMode.TEAM && currentPlayer?.teamId ? teamBonus : personalBonus;
+  const mashupSettled =
+    mashupEnabled &&
+    songsFound >= requiredSongs &&
+    (!artistBonusEnabled || mashupBonusFound >= requiredSongs);
 
   const hasPlayerBonusAnswered =
     hasBonusAnswered ||
@@ -636,6 +772,7 @@ export default function PlayPage() {
 
   // Options actives, affichées dans les résumés de configuration
   const activeOptions = [
+    mashupEnabled ? 'Mashup (2 musiques)' : null,
     artistBonusEnabled ? 'Bonus artiste' : null,
     difficultyBonusEnabled ? `Bonus difficulté (+${HARD_TRACK_BONUS_POINTS} pts)` : null,
     audioDistortionEnabled ? 'Audio distordu' : null,
@@ -819,7 +956,96 @@ export default function PlayPage() {
               )}
             </div>
 
-            {isMainFound ? (
+            {mashupEnabled ? (
+              mashupSettled ? (
+                <div className="flex flex-col items-center justify-center p-6 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-xl text-center gap-3">
+                  <div className="w-14 h-14 rounded-full bg-green-100 dark:bg-green-900/50 flex items-center justify-center text-green-600 dark:text-green-400 text-3xl font-bold">
+                    🎉
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-green-800 dark:text-green-300">
+                      {requiredSongs > 1 ? 'Les deux musiques sont trouvées !' : 'Bonne réponse !'}
+                    </h3>
+                    <p className="text-sm text-green-600 dark:text-green-400 mt-1">
+                      {artistBonusEnabled
+                        ? 'Titres et artistes validés.'
+                        : 'Chaque musique a rapporté ses points.'}
+                    </p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-2">
+                      En attente de la fin de la manche...
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSendAnswer} className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-2 p-4 bg-fuchsia-50 dark:bg-fuchsia-950/30 border border-fuchsia-200 dark:border-fuchsia-900 rounded-xl">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-fuchsia-700 dark:text-fuchsia-300">
+                        Mashup
+                      </span>
+                      <span className="text-sm font-bold text-fuchsia-800 dark:text-fuchsia-200">
+                        {songsFound}/{requiredSongs} musiques
+                      </span>
+                    </div>
+                    {artistBonusEnabled && (
+                      <p className="text-xs text-amber-700 dark:text-amber-300">
+                        Bonus artiste : {mashupBonusFound}/{requiredSongs}
+                      </p>
+                    )}
+                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                      {songsFound === 0
+                        ? 'Deux morceaux jouent en même temps. Chaque titre trouvé rapporte des points.'
+                        : songsFound < requiredSongs
+                          ? 'Une musique est validée. Trouvez l’autre pour marquer encore.'
+                          : 'Titres trouvés. Le nom de l’artiste de chaque morceau rapporte encore 50 pts.'}
+                      {gameMode === GameMode.TEAM && teamFound > personalFound
+                        ? ' Un coéquipier a déjà validé une musique.'
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label
+                      htmlFor="answerInput"
+                      className="text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                    >
+                      {artistBonusEnabled
+                        ? 'Titre, ou artiste d’un morceau déjà trouvé'
+                        : 'Titre ou artiste'}
+                    </label>
+                    <input
+                      id="answerInput"
+                      type="text"
+                      value={answer}
+                      onChange={(e) => setAnswer(e.target.value)}
+                      placeholder="Une réponse par envoi..."
+                      autoFocus
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className="px-4 py-3 border border-zinc-300 dark:border-zinc-700 rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-fuchsia-500 text-zinc-900 dark:text-white text-lg"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!answer.trim()}
+                    className="w-full rounded-lg bg-fuchsia-600 px-6 py-3 text-white font-semibold shadow-md hover:bg-fuchsia-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-lg"
+                  >
+                    Valider
+                  </button>
+                  {submittedAnswer && (
+                    <div className="p-3 bg-fuchsia-50 dark:bg-fuchsia-950/50 border border-fuchsia-200 dark:border-fuchsia-900 rounded-lg text-center">
+                      <span className="text-xs text-fuchsia-700 dark:text-fuchsia-300 block font-medium">
+                        Dernière réponse envoyée :
+                      </span>
+                      <span className="text-zinc-900 dark:text-white font-semibold">
+                        &quot;{submittedAnswer}&quot;
+                      </span>
+                    </div>
+                  )}
+                </form>
+              )
+            ) : isMainFound ? (
               artistBonusEnabled ? (
                 isBonusFound ? (
                   <div className="flex flex-col items-center justify-center p-6 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-xl text-center gap-3">
@@ -1014,6 +1240,27 @@ export default function PlayPage() {
               <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
                 Fin de la manche {currentRound}
               </h2>
+              {mashupEnabled && revealedTracks.length > 0 && (
+                <div className="mt-2 flex flex-col gap-1">
+                  {revealedTracks.map((track, index) => (
+                    <p
+                      key={`${track.title}-${index}`}
+                      className={`text-sm font-semibold ${
+                        index === 1
+                          ? 'text-fuchsia-600 dark:text-fuchsia-400'
+                          : 'text-indigo-600 dark:text-indigo-400'
+                      }`}
+                    >
+                      {revealedTracks.length > 1 ? `Morceau ${index + 1}` : 'Morceau'} : &quot;{track.title}&quot;
+                      {track.author && (
+                        <span className="font-normal text-zinc-600 dark:text-zinc-300 ml-1">
+                          - {track.author}
+                        </span>
+                      )}
+                    </p>
+                  ))}
+                </div>
+              )}
               <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
                 Score personnel : {currentPlayer?.score ?? 0} pts
                 {gameMode === GameMode.TEAM && currentTeam && (

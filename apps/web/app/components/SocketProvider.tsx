@@ -22,6 +22,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
     setArtistBonusEnabled,
     setDifficultyBonusEnabled,
     setAudioDistortionEnabled,
+    setMashupEnabled,
     resetGame,
   } = useGameStore();
 
@@ -43,6 +44,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
       setArtistBonusEnabled(data.artistBonusEnabled);
       setDifficultyBonusEnabled(data.difficultyBonusEnabled);
       setAudioDistortionEnabled(data.audioDistortionEnabled);
+      setMashupEnabled(data.mashupEnabled);
       setMasterId(clientId);
       router.push(`/room/${data.code}`);
     };
@@ -52,7 +54,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
     return () => {
       socket.off(ServerEvents.GAME_CREATED, onCreated);
     };
-  }, [socket, router, clientId, setCode, setTotalRounds, setGameMode, setTeams, setArtistBonusEnabled, setDifficultyBonusEnabled, setAudioDistortionEnabled, setMasterId, resetGame, clearError]);
+  }, [socket, router, clientId, setCode, setTotalRounds, setGameMode, setTeams, setArtistBonusEnabled, setDifficultyBonusEnabled, setAudioDistortionEnabled, setMashupEnabled, setMasterId, resetGame, clearError]);
 
   return (
     <>

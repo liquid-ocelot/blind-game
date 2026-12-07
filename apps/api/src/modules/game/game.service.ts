@@ -82,6 +82,7 @@ export class GameService {
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
+      mashupEnabled?: boolean;
     },
     clientId: string,
   ) {
@@ -113,6 +114,9 @@ export class GameService {
     }
     if (typeof settings.audioDistortionEnabled === 'boolean') {
       game.setAudioDistortionEnabled(settings.audioDistortionEnabled);
+    }
+    if (typeof settings.mashupEnabled === 'boolean') {
+      game.setMashupEnabled(settings.mashupEnabled);
     }
 
     return game;
@@ -155,6 +159,13 @@ export class GameService {
       return;
     }
 
+    const playerId = resolveClientId(client);
+
+    if (game.mashupEnabled && game.getCurrentMashupTrack()) {
+      this.verifyMashupAnswer(client, game, playerId, cleanAnswer);
+      return;
+    }
+
     const cleanTitle = this.normalizeString(currentTrack.title);
     const cleanAuthor = currentTrack.author
       ? this.normalizeString(currentTrack.author)
@@ -163,8 +174,6 @@ export class GameService {
       : '';
 
     // 1. Réponse principale (Titre, ou Auteur si le bonus n'est pas activé)
-    const playerId = resolveClientId(client);
-
     if (game.canPlayerAnswer(playerId)) {
       const isTitleMatch =
         cleanTitle.length > 0 && cleanAnswer.includes(cleanTitle);
@@ -193,6 +202,75 @@ export class GameService {
     }
   }
 
+  /**
+   * En mashup, une même saisie peut valider les deux morceaux (et leurs bonus
+   * artiste) si elle contient chaque réponse. Chaque piste ne rapporte qu'une fois.
+   */
+  private verifyMashupAnswer(
+    client: Socket,
+    game: GameSession,
+    playerId: string,
+    cleanAnswer: string,
+  ) {
+    const tracks = [game.getCurrentTrack(), game.getCurrentMashupTrack()].filter(
+      (track): track is MusicTrack => Boolean(track),
+    );
+
+    for (let slot = 0; slot < tracks.length; slot++) {
+      if (!game.canScoreMashupSlot(playerId, slot)) {
+        continue;
+      }
+      const titleMatch = this.isTitleMatch(tracks[slot], cleanAnswer);
+      const authorMatch = this.isAuthorMatch(tracks[slot], cleanAnswer);
+      const mainMatch = game.artistBonusEnabled ? titleMatch : titleMatch || authorMatch;
+      if (mainMatch) {
+        this.handleGoodAnswer(client, game, playerId, slot);
+      }
+    }
+
+    if (!game.artistBonusEnabled) {
+      return;
+    }
+
+    for (let slot = 0; slot < tracks.length; slot++) {
+      if (!game.canScoreMashupBonus(playerId, slot)) {
+        continue;
+      }
+      if (this.isAuthorMatch(tracks[slot], cleanAnswer)) {
+        this.handleGoodBonusAnswer(client, game, playerId, slot);
+      }
+    }
+  }
+
+  private isTitleMatch(track: MusicTrack, cleanAnswer: string): boolean {
+    const title = this.normalizeString(track.title);
+    return title.length > 0 && cleanAnswer.includes(title);
+  }
+
+  private isAuthorMatch(track: MusicTrack, cleanAnswer: string): boolean {
+    const author = track.author
+      ? this.normalizeString(track.author)
+      : track.artist
+      ? this.normalizeString(track.artist)
+      : '';
+    return author.length > 0 && cleanAnswer.includes(author);
+  }
+
+  private roundProgress(game: GameSession) {
+    return {
+      correctPlayers: Array.from(game.correctPlayersForCurrentRound),
+      correctTeams: Array.from(game.correctTeamsForCurrentRound),
+      bonusPlayers: Array.from(game.bonusPlayersForCurrentRound),
+      bonusTeams: Array.from(game.bonusTeamsForCurrentRound),
+      mashupEnabled: game.mashupEnabled,
+      songsRequired: game.mashupEnabled ? game.mashupSlotCount() : 1,
+      mashupFoundByPlayer: game.mashupFoundCounts(),
+      mashupFoundByTeam: game.mashupTeamFoundCounts(),
+      mashupBonusByPlayer: game.mashupBonusCounts(),
+      mashupBonusByTeam: game.mashupTeamBonusCounts(),
+    };
+  }
+
   private normalizeString(str: string): string {
     return (str || '')
       .normalize('NFD')
@@ -201,7 +279,12 @@ export class GameService {
       .trim();
   }
 
-  private handleGoodAnswer(client: Socket, game: GameSession, playerId: string) {
+  private handleGoodAnswer(
+    client: Socket,
+    game: GameSession,
+    playerId: string,
+    mashupSlot?: number,
+  ) {
     const player = game.players.find(p => p.id === playerId);
 
     const roundTime = 30;
@@ -218,7 +301,9 @@ export class GameService {
       calculatedScore = Math.ceil(100 - 50 * (elapsedTime / (roundTime - 5)));
     }
 
-    const difficultyBonus = this.getDifficultyBonus(game);
+    const guessedTrack =
+      mashupSlot === 1 ? game.getCurrentMashupTrack() : game.getCurrentTrack();
+    const difficultyBonus = this.getDifficultyBonus(game, guessedTrack);
     const earnedPoints = calculatedScore + difficultyBonus;
 
     console.log(
@@ -231,24 +316,22 @@ export class GameService {
       player.score = newScore;
     }
 
-    game.recordCorrectAnswer(playerId);
+    if (game.mashupEnabled && mashupSlot !== undefined) {
+      game.recordMashupSlot(playerId, mashupSlot);
+    } else {
+      game.recordCorrectAnswer(playerId);
+    }
 
     const teamScores = game.getTeamScores();
-    const correctPlayers = Array.from(game.correctPlayersForCurrentRound);
-    const correctTeams = Array.from(game.correctTeamsForCurrentRound);
-    const bonusPlayers = Array.from(game.bonusPlayersForCurrentRound);
-    const bonusTeams = Array.from(game.bonusTeamsForCurrentRound);
+    const progress = this.roundProgress(game);
 
     client.emit(ServerEvents.VALID_ANSWER, {
       newScore,
       difficultyBonus,
       teamScores,
       teamId: player?.teamId,
-      correctPlayers,
-      correctTeams,
-      bonusPlayers,
-      bonusTeams,
       artistBonusEnabled: game.artistBonusEnabled,
+      ...progress,
     });
 
     const room = `game:${game.code}`;
@@ -257,10 +340,7 @@ export class GameService {
       newScore,
       players: game.players,
       teamScores,
-      correctPlayers,
-      correctTeams,
-      bonusPlayers,
-      bonusTeams,
+      ...progress,
     });
 
     if (game.haveAllPlayersAnswered()) {
@@ -272,16 +352,20 @@ export class GameService {
    * Points supplementaires pour un morceau difficile, uniquement si l'option
    * est activee dans le salon. Un morceau sans niveau est considere "normal".
    */
-  private getDifficultyBonus(game: GameSession): number {
+  private getDifficultyBonus(game: GameSession, track?: MusicTrack): number {
     if (!game.difficultyBonusEnabled) {
       return 0;
     }
-    return game.getCurrentTrack()?.difficulty === 'hard'
-      ? HARD_TRACK_BONUS_POINTS
-      : 0;
+    const subject = track ?? game.getCurrentTrack();
+    return subject?.difficulty === 'hard' ? HARD_TRACK_BONUS_POINTS : 0;
   }
 
-  private handleGoodBonusAnswer(client: Socket, game: GameSession, playerId: string) {
+  private handleGoodBonusAnswer(
+    client: Socket,
+    game: GameSession,
+    playerId: string,
+    mashupSlot?: number,
+  ) {
     const player = game.players.find((p) => p.id === playerId);
     const bonusPoints = 50;
 
@@ -292,24 +376,22 @@ export class GameService {
       player.score = newScore;
     }
 
-    game.recordCorrectBonusAnswer(playerId);
+    if (game.mashupEnabled && mashupSlot !== undefined) {
+      game.recordMashupBonus(playerId, mashupSlot);
+    } else {
+      game.recordCorrectBonusAnswer(playerId);
+    }
 
     const teamScores = game.getTeamScores();
-    const correctPlayers = Array.from(game.correctPlayersForCurrentRound);
-    const correctTeams = Array.from(game.correctTeamsForCurrentRound);
-    const bonusPlayers = Array.from(game.bonusPlayersForCurrentRound);
-    const bonusTeams = Array.from(game.bonusTeamsForCurrentRound);
+    const progress = this.roundProgress(game);
 
     client.emit(ServerEvents.BONUS_VALID_ANSWER, {
       newScore,
       bonusPoints,
       teamScores,
       teamId: player?.teamId,
-      correctPlayers,
-      correctTeams,
-      bonusPlayers,
-      bonusTeams,
       artistBonusEnabled: game.artistBonusEnabled,
+      ...progress,
     });
 
     const room = `game:${game.code}`;
@@ -318,10 +400,7 @@ export class GameService {
       newScore,
       players: game.players,
       teamScores,
-      correctPlayers,
-      correctTeams,
-      bonusPlayers,
-      bonusTeams,
+      ...progress,
     });
 
     if (game.haveAllPlayersAnswered()) {
@@ -400,6 +479,42 @@ export class GameService {
     return selectedTracks;
   }
 
+  /**
+   * Choisit les pistes de la partie. En mashup, chaque manche reçoit deux
+   * morceaux distincts.
+   */
+  assignRoundTracks(game: GameSession, availableTracks: MusicTrack[]) {
+    const totalRounds = game.totalRounds || 5;
+    if (!game.mashupEnabled) {
+      game.tracks = this.selectTracksForGame(availableTracks, totalRounds, game);
+      game.mashupTracks = [];
+      return;
+    }
+
+    const selected = this.selectTracksForGame(availableTracks, totalRounds * 2, game);
+    const primary: MusicTrack[] = [];
+    const secondary: MusicTrack[] = [];
+
+    for (let i = 0; i < totalRounds; i++) {
+      const first = selected[i] ?? (selected.length > 0 ? selected[i % selected.length] : undefined);
+      if (!first) {
+        break;
+      }
+      const firstId = this.getTrackIdentifier(first);
+      let second: MusicTrack | undefined = selected[i + totalRounds];
+      if (!second || this.getTrackIdentifier(second) === firstId) {
+        second = selected.find((track) => this.getTrackIdentifier(track) !== firstId);
+      }
+      primary.push(first);
+      if (second && this.getTrackIdentifier(second) !== firstId) {
+        secondary[i] = second;
+      }
+    }
+
+    game.tracks = primary;
+    game.mashupTracks = secondary;
+  }
+
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
@@ -415,10 +530,15 @@ export class GameService {
       game.pendingPrepare = null;
       return;
     }
+    const mashupTrack = game.getMashupTrackForRound(round);
     const payload: RoundPreparePayload = {
       round,
       track,
       startTime: calculateAudioStartTime(track.duration, track.startTimes),
+      mashupTrack: mashupTrack ?? null,
+      mashupStartTime: mashupTrack
+        ? calculateAudioStartTime(mashupTrack.duration, mashupTrack.startTimes)
+        : undefined,
     };
     game.pendingPrepare = payload;
     this.server?.to(masterRoom(game.code)).emit(ServerEvents.ROUND_PREPARE, payload);
@@ -439,7 +559,7 @@ export class GameService {
     const room = `game:${game.code}`;
     const totalRounds = game.totalRounds || 5;
     const availableTracks = this.musicService.getAvailableTracks();
-    game.tracks = this.selectTracksForGame(availableTracks, totalRounds, game);
+    this.assignRoundTracks(game, availableTracks);
 
     // 1. Début du compte à rebours avant la partie
     game.state = GameState.COUNTDOWN;
@@ -453,6 +573,7 @@ export class GameService {
       artistBonusEnabled: game.artistBonusEnabled,
       difficultyBonusEnabled: game.difficultyBonusEnabled,
       audioDistortionEnabled: game.audioDistortionEnabled,
+      mashupEnabled: game.mashupEnabled,
     });
     this.prepareRound(game, 1);
 
@@ -468,13 +589,19 @@ export class GameService {
       game.state = GameState.PLAYING;
       game.startRound();
       const track = game.getCurrentTrack();
-      const startTime =
-        game.pendingPrepare?.round === round
-          ? game.pendingPrepare.startTime
-          : calculateAudioStartTime(track?.duration, track?.startTimes);
+      const prepared = game.pendingPrepare?.round === round ? game.pendingPrepare : null;
+      const startTime = prepared
+        ? prepared.startTime
+        : calculateAudioStartTime(track?.duration, track?.startTimes);
+      const mashupTrack = game.getCurrentMashupTrack();
+      const mashupStartTime = mashupTrack
+        ? prepared?.mashupStartTime ??
+          calculateAudioStartTime(mashupTrack.duration, mashupTrack.startTimes)
+        : undefined;
       game.pendingPrepare = null;
       game.roundDurationSec = 30;
       game.playbackStartSec = startTime;
+      game.mashupPlaybackStartSec = mashupStartTime ?? 0;
 
       this.server?.to(room).emit(ServerEvents.ROUND_STARTED, {
         currentRound: game.currentRound,
@@ -483,13 +610,12 @@ export class GameService {
         track,
         musicUrl: track?.url,
         startTime,
+        mashupTrack: mashupTrack ?? null,
+        mashupStartTime,
         gameMode: game.gameMode,
         teams: game.getTeamScores(),
         artistBonusEnabled: game.artistBonusEnabled,
-        correctPlayers: [],
-        correctTeams: [],
-        bonusPlayers: [],
-        bonusTeams: [],
+        ...this.roundProgress(game),
       });
 
       // Durée du round pour deviner (fin anticipée si tous les joueurs ont trouvé)
@@ -501,13 +627,11 @@ export class GameService {
         currentRound: game.currentRound,
         players: game.players,
         track,
+        mashupTrack: game.getCurrentMashupTrack() ?? null,
         gameMode: game.gameMode,
         teams: game.getTeamScores(),
         artistBonusEnabled: game.artistBonusEnabled,
-        correctPlayers: Array.from(game.correctPlayersForCurrentRound),
-        correctTeams: Array.from(game.correctTeamsForCurrentRound),
-        bonusPlayers: Array.from(game.bonusPlayersForCurrentRound),
-        bonusTeams: Array.from(game.bonusTeamsForCurrentRound),
+        ...this.roundProgress(game),
       });
 
       await this.sleep(7500);

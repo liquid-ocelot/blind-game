@@ -76,6 +76,8 @@ export default function RoomPage() {
     setDifficultyBonusEnabled,
     audioDistortionEnabled,
     setAudioDistortionEnabled,
+    mashupEnabled,
+    setMashupEnabled,
     correctPlayers,
     correctTeams,
     bonusPlayers,
@@ -102,6 +104,9 @@ export default function RoomPage() {
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [audioCurrentTime, setAudioCurrentTime] = useState<number>(0);
   const [audioDuration, setAudioDuration] = useState<number>(0);
+  const [activeMashupTrack, setActiveMashupTrack] = useState<MusicTrack | null>(null);
+  const [mashupCurrentTime, setMashupCurrentTime] = useState<number>(0);
+  const [mashupDuration, setMashupDuration] = useState<number>(0);
   const [showTitle, setShowTitle] = useState<boolean>(false);
   const [showMusicManager, setShowMusicManager] = useState<boolean>(true);
   const [activePreviewId, setActivePreviewId] = useState<string | null>(null);
@@ -116,8 +121,16 @@ export default function RoomPage() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const distortionRef = useRef<AudioDistortion | null>(null);
-  // Piste déjà chargée et positionnée pour la manche à venir (voir prepareTrack).
-  const preparedRef = useRef<{ filename: string; startTime: number; distort: boolean } | null>(null);
+  const mashupAudioRef = useRef<HTMLAudioElement | null>(null);
+  const mashupDistortionRef = useRef<AudioDistortion | null>(null);
+  // Pistes déjà chargées et positionnées pour la manche à venir (voir prepareTrack).
+  const preparedRef = useRef<{
+    filename: string;
+    startTime: number;
+    distort: boolean;
+    mashupFilename?: string;
+    mashupStartTime?: number;
+  } | null>(null);
 
   // Vérification si le client courant est le maître de jeu
   function isMaster(): boolean {
@@ -142,12 +155,16 @@ export default function RoomPage() {
     };
 
     const handleEnded = () => {
-      setIsPlaying(false);
+      const mashup = mashupAudioRef.current;
+      setIsPlaying(Boolean(mashup?.src && !mashup.paused));
       setActivePreviewId(null);
     };
 
     const handlePlay = () => setIsPlaying(true);
-    const handlePause = () => setIsPlaying(false);
+    const handlePause = () => {
+      const mashup = mashupAudioRef.current;
+      setIsPlaying(Boolean(mashup?.src && !mashup.paused));
+    };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('ended', handleEnded);
@@ -166,6 +183,45 @@ export default function RoomPage() {
     };
   }, []);
 
+  // Second lecteur : l'autre morceau du mashup, diffusé en même temps.
+  useEffect(() => {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.volume = isMuted ? 0 : volume;
+    mashupAudioRef.current = audio;
+    const distortion = new AudioDistortion(audio);
+    distortion.setVolume(isMuted ? 0 : volume);
+    mashupDistortionRef.current = distortion;
+
+    const handleTimeUpdate = () => {
+      setMashupCurrentTime(audio.currentTime);
+      if (audio.duration && !isNaN(audio.duration)) {
+        setMashupDuration(audio.duration);
+      }
+    };
+    const handlePlay = () => setIsPlaying(true);
+    const handlePause = () => {
+      const primary = audioRef.current;
+      setIsPlaying(Boolean(primary?.src && !primary.paused));
+    };
+
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('play', handlePlay);
+    audio.addEventListener('pause', handlePause);
+    audio.addEventListener('ended', handlePause);
+
+    return () => {
+      audio.pause();
+      audio.src = '';
+      distortion.dispose();
+      mashupDistortionRef.current = null;
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+      audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('pause', handlePause);
+      audio.removeEventListener('ended', handlePause);
+    };
+  }, []);
+
   // Gestion du volume et mute
   useEffect(() => {
     const level = isMuted ? 0 : volume;
@@ -173,6 +229,10 @@ export default function RoomPage() {
     const handledByDistortion = distortionRef.current?.setVolume(level) ?? false;
     if (!handledByDistortion && audioRef.current) {
       audioRef.current.volume = level;
+    }
+    const mashupHandled = mashupDistortionRef.current?.setVolume(level) ?? false;
+    if (!mashupHandled && mashupAudioRef.current) {
+      mashupAudioRef.current.volume = level;
     }
   }, [volume, isMuted]);
 
@@ -315,6 +375,89 @@ export default function RoomPage() {
     });
   }, [loadTrack]);
 
+  // Charge le second morceau du mashup, sans lancer la lecture.
+  const loadMashupTrack = useCallback((
+    track: MusicTrack,
+    startTime: number = 0,
+    options: { distort?: boolean } = {},
+  ) => {
+    const audio = mashupAudioRef.current;
+    if (!audio) return;
+    const distortion = mashupDistortionRef.current;
+    const distort = Boolean(options.distort) && distortion !== null;
+    const apiUrl = getApiUrl();
+
+    let forceReload = false;
+    if (distort && audio.crossOrigin !== 'anonymous') {
+      audio.crossOrigin = 'anonymous';
+      forceReload = true;
+    }
+    const sourceUrl = downloadedBlobs[track.id] || (track.url.startsWith('http') ? track.url : `${apiUrl}${track.url}`);
+
+    const applyStartTime = () => {
+      try {
+        audio.currentTime = startTime > 0 ? startTime : 0;
+      } catch (err) {
+        console.warn('Impossible de positionner le second morceau :', err);
+      }
+    };
+
+    if (audio.src !== sourceUrl || forceReload) {
+      audio.src = sourceUrl;
+      audio.addEventListener('loadedmetadata', () => {
+        applyStartTime();
+      }, { once: true });
+    } else {
+      applyStartTime();
+    }
+
+    if (distortion) {
+      if (distort) {
+        distortion.apply(pickRandomEffect(distortion.activeEffect));
+      } else {
+        distortion.reset();
+      }
+    }
+
+    setActiveMashupTrack(track);
+  }, [downloadedBlobs]);
+
+  const playMashupTrack = useCallback((
+    track: MusicTrack,
+    startTime: number = 0,
+    options: { distort?: boolean } = {},
+  ) => {
+    loadMashupTrack(track, startTime, options);
+    mashupAudioRef.current?.play().catch((err) => {
+      console.warn('Lecture du second morceau impossible :', err);
+    });
+  }, [loadMashupTrack]);
+
+  const prepareMashupTrack = useCallback(async (
+    track: MusicTrack,
+    startTime: number,
+    options: { distort?: boolean } = {},
+  ): Promise<boolean> => {
+    const audio = mashupAudioRef.current;
+    if (!audio) return false;
+    loadMashupTrack(track, startTime, options);
+    return waitUntilPlayable(audio, PREPARE_TIMEOUT_MS);
+  }, [loadMashupTrack]);
+
+  const stopMashupAudio = useCallback(() => {
+    const audio = mashupAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.removeAttribute('src');
+      audio.load();
+    }
+    mashupDistortionRef.current?.reset();
+    setActiveMashupTrack(null);
+    setMashupCurrentTime(0);
+    setMashupDuration(0);
+  }, []);
+
   // Précharge la piste de la manche à venir : elle est chargée et positionnée
   // pendant le compte à rebours, la lecture démarre ensuite instantanément.
   const prepareTrack = useCallback(async (
@@ -345,17 +488,34 @@ export default function RoomPage() {
       audioRef.current.currentTime = 0;
     }
     distortionRef.current?.reset();
+    const mashup = mashupAudioRef.current;
+    if (mashup) {
+      mashup.pause();
+      mashup.currentTime = 0;
+      mashup.removeAttribute('src');
+      mashup.load();
+    }
+    mashupDistortionRef.current?.reset();
+    setActiveMashupTrack(null);
+    setMashupCurrentTime(0);
+    setMashupDuration(0);
     setIsPlaying(false);
     setActivePreviewId(null);
   }, []);
 
   // Basculer Lecture / Pause
   const togglePlayPause = () => {
-    if (!audioRef.current || !audioRef.current.src) return;
-    if (isPlaying) {
-      audioRef.current.pause();
-    } else {
-      audioRef.current.play().catch((err) => console.warn('Erreur lecture :', err));
+    const audios = [audioRef.current, mashupAudioRef.current].filter(
+      (audio): audio is HTMLAudioElement => Boolean(audio?.src),
+    );
+    if (audios.length === 0) return;
+    const anyPlaying = audios.some((audio) => !audio.paused);
+    for (const audio of audios) {
+      if (anyPlaying) {
+        audio.pause();
+      } else {
+        audio.play().catch((err) => console.warn('Erreur lecture :', err));
+      }
     }
   };
 
@@ -376,9 +536,13 @@ export default function RoomPage() {
       if (audioRef.current) {
         audioRef.current.play().then(() => audioRef.current?.pause()).catch(() => {});
       }
+      if (mashupAudioRef.current) {
+        mashupAudioRef.current.play().then(() => mashupAudioRef.current?.pause()).catch(() => {});
+      }
       // La distorsion utilise Web Audio : son contexte doit aussi être démarré par ce clic
       if (useGameStore.getState().audioDistortionEnabled) {
         distortionRef.current?.unlock();
+        mashupDistortionRef.current?.unlock();
       }
       socket.emit(ClientEvents.START_GAME, { gameCode: codeGame });
     }
@@ -458,6 +622,20 @@ export default function RoomPage() {
     }
   };
 
+  // Mode mashup : deux morceaux en même temps (réservé au maître de jeu)
+  const handleMashupChange = (enabled: boolean) => {
+    setMashupEnabled(enabled);
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds,
+        gameMode,
+        teams,
+        mashupEnabled: enabled,
+      });
+    }
+  };
+
   // Modification de la distorsion audio (réservé au maître de jeu)
   const handleAudioDistortionChange = (enabled: boolean) => {
     setAudioDistortionEnabled(enabled);
@@ -529,12 +707,16 @@ export default function RoomPage() {
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
+      mashupEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
       clearCorrectAnswers();
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
+      }
+      if (typeof data?.mashupEnabled === 'boolean') {
+        setMashupEnabled(data.mashupEnabled);
       }
       if (data?.code) setCode(data.code);
       if (data?.totalRounds) setTotalRounds(data.totalRounds);
@@ -564,6 +746,8 @@ export default function RoomPage() {
       track?: MusicTrack;
       musicUrl?: string;
       startTime?: number;
+      mashupTrack?: MusicTrack | null;
+      mashupStartTime?: number;
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
@@ -601,21 +785,41 @@ export default function RoomPage() {
           ? data.startTime
           : Math.floor(Math.random() * 21) + 10;
         const distort = useGameStore.getState().audioDistortionEnabled;
+        const mashupTrack = data.mashupTrack?.url ? data.mashupTrack : null;
+        const mashupStart = typeof data.mashupStartTime === 'number' ? data.mashupStartTime : 0;
         const prepared = preparedRef.current;
         preparedRef.current = null;
-        if (
+        const primaryReady = Boolean(
           prepared &&
           audioRef.current &&
           prepared.filename === roundTrack.filename &&
           prepared.startTime === startTime &&
-          prepared.distort === distort
-        ) {
-          // Piste déjà chargée pendant le compte à rebours : départ immédiat.
-          audioRef.current.play().catch((err) => {
+          prepared.distort === distort,
+        );
+        const mashupReady = !mashupTrack || Boolean(
+          prepared &&
+          mashupAudioRef.current &&
+          prepared.mashupFilename === mashupTrack.filename &&
+          prepared.mashupStartTime === mashupStart,
+        );
+        if (!mashupTrack) {
+          stopMashupAudio();
+        }
+        if (primaryReady && mashupReady) {
+          // Pistes déjà chargées pendant le compte à rebours : départ immédiat.
+          audioRef.current?.play().catch((err) => {
             console.warn('Autoplay bloqué ou erreur de lecture audio :', err);
           });
+          if (mashupTrack) {
+            mashupAudioRef.current?.play().catch((err) => {
+              console.warn('Lecture du second morceau impossible :', err);
+            });
+          }
         } else {
           playTrack(roundTrack, startTime, { distort });
+          if (mashupTrack) {
+            playMashupTrack(mashupTrack, mashupStart, { distort });
+          }
         }
       }
     }
@@ -624,9 +828,17 @@ export default function RoomPage() {
     // puis on confirme qu'elle est prête pour que la manche puisse démarrer.
     async function onRoundPrepare(data: RoundPreparePayload) {
       if (!data?.track?.filename) return;
-      await prepareTrack(data.track as MusicTrack, data.startTime, {
-        distort: useGameStore.getState().audioDistortionEnabled,
-      });
+      const distort = useGameStore.getState().audioDistortionEnabled;
+      await prepareTrack(data.track as MusicTrack, data.startTime, { distort });
+      if (data.mashupTrack?.filename && typeof data.mashupStartTime === 'number') {
+        await prepareMashupTrack(data.mashupTrack as MusicTrack, data.mashupStartTime, { distort });
+        if (preparedRef.current) {
+          preparedRef.current.mashupFilename = data.mashupTrack.filename;
+          preparedRef.current.mashupStartTime = data.mashupStartTime;
+        }
+      } else {
+        stopMashupAudio();
+      }
       // Même en cas d'échec : la lecture se fera alors au démarrage de la manche.
       socket?.emit(ClientEvents.AUDIO_READY, { gameCode: codeGame, round: data.round });
     }
@@ -635,6 +847,7 @@ export default function RoomPage() {
       currentRound: number;
       players: Player[];
       track?: MusicTrack;
+      mashupTrack?: MusicTrack | null;
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
@@ -647,6 +860,8 @@ export default function RoomPage() {
       clearCorrectAnswers();
       // Le titre est révélé : on remet le morceau tel quel pour qu'il soit reconnaissable
       distortionRef.current?.reset();
+      mashupDistortionRef.current?.reset();
+      setActiveMashupTrack(data?.mashupTrack ?? null);
       if (data?.players) {
         setPlayers(data.players);
       }
@@ -732,9 +947,13 @@ export default function RoomPage() {
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
+      mashupEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
+      }
+      if (typeof data?.mashupEnabled === 'boolean') {
+        setMashupEnabled(data.mashupEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -754,6 +973,7 @@ export default function RoomPage() {
     }
 
     function onSync(data: GameSyncPayload) {
+      setMashupEnabled(data.mashupEnabled);
       setFinalResults(
         data.state === 'FINISHED'
           ? { players: data.players, gameMode: data.gameMode, teams: data.teams }
@@ -767,10 +987,18 @@ export default function RoomPage() {
             distort: data.audioDistortionEnabled,
           });
         }
+        if (data.mashupTrack?.url && typeof data.mashupAudioOffset === 'number') {
+          playMashupTrack(data.mashupTrack as MusicTrack, data.mashupAudioOffset, {
+            distort: data.audioDistortionEnabled,
+          });
+        } else {
+          stopMashupAudio();
+        }
         return;
       }
       if (data.state === 'RESULTS' && data.track) {
         setActiveTrack(data.track as MusicTrack);
+        setActiveMashupTrack((data.mashupTrack as MusicTrack | null) ?? null);
         setShowTitle(true);
         return;
       }
@@ -821,11 +1049,15 @@ export default function RoomPage() {
     setArtistBonusEnabled,
     setDifficultyBonusEnabled,
     setAudioDistortionEnabled,
+    setMashupEnabled,
     setCode,
     codeGame,
     playTrack,
+    playMashupTrack,
     prepareTrack,
+    prepareMashupTrack,
     stopAudio,
+    stopMashupAudio,
     setCorrectPlayers,
     setCorrectTeams,
     setBonusPlayers,
@@ -935,22 +1167,37 @@ export default function RoomPage() {
                       {isMasterUser ? (
                         showTitle && activeTrack ? (
                           <>
+                            {activeMashupTrack ? '1. ' : ''}
                             {activeTrack.title}
                             {activeTrack.author && (
                               <span className="text-zinc-500 dark:text-zinc-400 font-normal ml-1">
                                 - {activeTrack.author}
                               </span>
                             )}
+                            {activeMashupTrack && (
+                              <span className="block text-sm font-medium text-fuchsia-700 dark:text-fuchsia-300 mt-0.5">
+                                2. {activeMashupTrack.title}
+                                {activeMashupTrack.author && (
+                                  <span className="text-zinc-500 dark:text-zinc-400 font-normal ml-1">
+                                    - {activeMashupTrack.author}
+                                  </span>
+                                )}
+                              </span>
+                            )}
                           </>
                         ) : (
-                          'Musique en cours de lecture'
+                          activeMashupTrack ? 'Mashup en cours de lecture' : 'Musique en cours de lecture'
                         )
                       ) : (
                         'Écoutez attentivement !'
                       )}
                     </h3>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      {isPlaying ? 'Lecture audio en cours' : 'Audio en pause'}
+                      {isPlaying
+                        ? activeMashupTrack
+                          ? 'Les deux morceaux jouent en même temps'
+                          : 'Lecture audio en cours'
+                        : 'Audio en pause'}
                     </p>
                   </div>
                 </div>
@@ -960,13 +1207,16 @@ export default function RoomPage() {
                     onClick={() => setShowTitle((prev) => !prev)}
                     className="text-xs px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors"
                   >
-                    {showTitle ? '🙈 Masquer le titre' : '👁️ Révéler le titre'}
+                    {showTitle ? '🙈 Masquer le titre' : activeMashupTrack ? '👁️ Révéler les titres' : '👁️ Révéler le titre'}
                   </button>
                 )}
               </div>
 
-              {/* Barre de progression audio */}
+              {/* Barres de progression audio */}
               <div className="flex flex-col gap-1.5">
+                {activeMashupTrack && (
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-500">Piste 1</span>
+                )}
                 <div className="w-full bg-zinc-200 dark:bg-zinc-700 h-2 rounded-full overflow-hidden">
                   <div
                     className="bg-indigo-600 h-full transition-all duration-200 ease-linear"
@@ -980,6 +1230,23 @@ export default function RoomPage() {
                   <span>{audioDuration > 0 ? `${Math.floor(audioDuration)}s` : '--'}</span>
                 </div>
               </div>
+              {activeMashupTrack && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-fuchsia-500">Piste 2</span>
+                  <div className="w-full bg-zinc-200 dark:bg-zinc-700 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="bg-fuchsia-600 h-full transition-all duration-200 ease-linear"
+                      style={{
+                        width: mashupDuration > 0 ? `${(mashupCurrentTime / mashupDuration) * 100}%` : '0%',
+                      }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                    <span>{Math.floor(mashupCurrentTime)}s</span>
+                    <span>{mashupDuration > 0 ? `${Math.floor(mashupDuration)}s` : '--'}</span>
+                  </div>
+                </div>
+              )}
 
               {/* Contrôles Maître */}
               {isMasterUser && (
@@ -1031,10 +1298,20 @@ export default function RoomPage() {
               </h2>
               {activeTrack && (
                 <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
-                  Morceau : &quot;{activeTrack.title}&quot;
+                  {activeMashupTrack ? 'Morceau 1' : 'Morceau'} : &quot;{activeTrack.title}&quot;
                   {activeTrack.author && (
                     <span className="font-normal text-zinc-600 dark:text-zinc-300 ml-1">
                       - {activeTrack.author}
+                    </span>
+                  )}
+                </p>
+              )}
+              {activeMashupTrack && (
+                <p className="text-sm font-semibold text-fuchsia-600 dark:text-fuchsia-400">
+                  Morceau 2 : &quot;{activeMashupTrack.title}&quot;
+                  {activeMashupTrack.author && (
+                    <span className="font-normal text-zinc-600 dark:text-zinc-300 ml-1">
+                      - {activeMashupTrack.author}
                     </span>
                   )}
                 </p>
@@ -1314,6 +1591,11 @@ export default function RoomPage() {
                     🌀 Audio distordu
                   </span>
                 )}
+                {mashupEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-fuchsia-50 dark:bg-fuchsia-950/40 rounded-lg border border-fuchsia-200 dark:border-fuchsia-800 text-xs font-bold text-fuchsia-700 dark:text-fuchsia-300 shadow-sm">
+                    🎛️ Mode Mashup
+                  </span>
+                )}
                 <span className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400 px-3 py-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700 shadow-sm">
                   {totalRounds || 5} manches
                 </span>
@@ -1354,6 +1636,47 @@ export default function RoomPage() {
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Mode sélectionné : <strong className="text-zinc-700 dark:text-zinc-200">{gameMode === GameMode.TEAM ? 'Par Équipe' : 'Solo'}</strong>
                 </p>
+              )}
+            </div>
+
+            {/* Mode Mashup */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
+              <div>
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
+                  Mode Mashup :
+                </span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Deux morceaux jouent en même temps. Chaque musique devinée rapporte ses propres points.
+                </p>
+              </div>
+              {isMasterUser ? (
+                <button
+                  type="button"
+                  onClick={() => handleMashupChange(!mashupEnabled)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-fuchsia-500 focus:ring-offset-2 ${
+                    mashupEnabled ? 'bg-fuchsia-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                  role="switch"
+                  aria-checked={mashupEnabled}
+                  aria-label="Mode mashup"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      mashupEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    mashupEnabled
+                      ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {mashupEnabled ? '✓ Activé' : '✕ Désactivé'}
+                </span>
               )}
             </div>
 

@@ -229,6 +229,7 @@ export class GameGateway
       artistBonusEnabled: game?.artistBonusEnabled ?? false,
       difficultyBonusEnabled: game?.difficultyBonusEnabled ?? false,
       audioDistortionEnabled: game?.audioDistortionEnabled ?? false,
+      mashupEnabled: game?.mashupEnabled ?? false,
     });
     return { ok: true };
   }
@@ -244,6 +245,7 @@ export class GameGateway
       artistBonusEnabled?: boolean;
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
+      mashupEnabled?: boolean;
     },
     @ConnectedSocket() client: Socket,
   ): SocketAck {
@@ -269,6 +271,7 @@ export class GameGateway
         artistBonusEnabled: data.artistBonusEnabled,
         difficultyBonusEnabled: data.difficultyBonusEnabled,
         audioDistortionEnabled: data.audioDistortionEnabled,
+        mashupEnabled: data.mashupEnabled,
       },
       clientId,
     );
@@ -403,6 +406,7 @@ export class GameGateway
       artistBonusEnabled: game.artistBonusEnabled,
       difficultyBonusEnabled: game.difficultyBonusEnabled,
       audioDistortionEnabled: game.audioDistortionEnabled,
+      mashupEnabled: game.mashupEnabled,
     };
   }
 
@@ -417,6 +421,7 @@ export class GameGateway
       game.state === GameState.RESULTS ||
       game.state === GameState.FINISHED;
     const track = game.getCurrentTrack();
+    const mashupTrack = game.getCurrentMashupTrack();
 
     return {
       code: game.code,
@@ -430,14 +435,25 @@ export class GameGateway
       artistBonusEnabled: game.artistBonusEnabled,
       difficultyBonusEnabled: game.difficultyBonusEnabled,
       audioDistortionEnabled: game.audioDistortionEnabled,
+      mashupEnabled: game.mashupEnabled,
       correctPlayers: Array.from(game.correctPlayersForCurrentRound),
       correctTeams: Array.from(game.correctTeamsForCurrentRound),
       bonusPlayers: Array.from(game.bonusPlayersForCurrentRound),
       bonusTeams: Array.from(game.bonusTeamsForCurrentRound),
+      mashupFoundByPlayer: game.mashupFoundCounts(),
+      mashupFoundByTeam: game.mashupTeamFoundCounts(),
+      mashupBonusByPlayer: game.mashupBonusCounts(),
+      mashupBonusByTeam: game.mashupTeamBonusCounts(),
+      songsRequired: game.mashupEnabled ? game.mashupSlotCount() : 1,
       playerName: game.players.find((player) => player.id === clientId)?.name,
       secondsLeft: playing ? Math.max(0, game.roundDurationSec - elapsed) : null,
       track: revealTrack && track ? (track as SyncTrack) : null,
       audioOffset: playing && game.masterId === clientId ? game.playbackStartSec + elapsed : null,
+      mashupTrack: revealTrack && mashupTrack ? (mashupTrack as SyncTrack) : null,
+      mashupAudioOffset:
+        playing && game.masterId === clientId && mashupTrack
+          ? game.mashupPlaybackStartSec + elapsed
+          : null,
     };
   }
 

@@ -74,7 +74,11 @@ export interface GameCreatedPayload {
   artistBonusEnabled: boolean;
   difficultyBonusEnabled: boolean;
   audioDistortionEnabled: boolean;
+  mashupEnabled: boolean;
 }
+
+/** Nombre de morceaux (ou de bonus artiste) déjà validés, indexé par id. */
+export type FoundCountMap = Record<string, number>;
 
 export interface SyncTrack {
   id?: string;
@@ -94,6 +98,9 @@ export interface RoundPreparePayload {
   track: SyncTrack;
   /** Position de depart (secondes) : celle qui sera reprise dans ROUND_STARTED. */
   startTime: number;
+  /** Seconde piste, présente uniquement en mode mashup. */
+  mashupTrack?: SyncTrack | null;
+  mashupStartTime?: number;
 }
 
 export interface AudioReadyPayload {
@@ -120,12 +127,22 @@ export interface GameSyncPayload {
   artistBonusEnabled: boolean;
   difficultyBonusEnabled: boolean;
   audioDistortionEnabled: boolean;
+  mashupEnabled: boolean;
   correctPlayers: string[];
   correctTeams: string[];
   bonusPlayers: string[];
   bonusTeams: string[];
+  /** Morceaux trouvés sur la manche, par joueur puis par équipe. */
+  mashupFoundByPlayer: FoundCountMap;
+  mashupFoundByTeam: FoundCountMap;
+  mashupBonusByPlayer: FoundCountMap;
+  mashupBonusByTeam: FoundCountMap;
+  /** 2 en mashup quand les deux pistes sont là, 1 sinon. */
+  songsRequired: number;
   playerName?: string;
   secondsLeft: number | null;
   track?: SyncTrack | null;
   audioOffset?: number | null;
+  mashupTrack?: SyncTrack | null;
+  mashupAudioOffset?: number | null;
 }

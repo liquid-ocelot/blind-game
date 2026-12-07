@@ -25,6 +25,8 @@ export interface RoomSettings {
   artistBonusEnabled?: boolean;
   difficultyBonusEnabled?: boolean;
   audioDistortionEnabled?: boolean;
+  /** Deux morceaux joués en même temps : chaque titre trouvé rapporte ses points. */
+  mashupEnabled?: boolean;
 }
 
 /** Niveau de difficulte d'un morceau, defini a la 3e ligne de son fichier de metadonnees. */

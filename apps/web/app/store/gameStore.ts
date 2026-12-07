@@ -1,5 +1,13 @@
 import { create } from 'zustand';
-import { GameMode, Team, DEFAULT_TEAMS, GameSyncPayload } from '@blindtest/shared';
+import { GameMode, Team, DEFAULT_TEAMS, GameSyncPayload, FoundCountMap } from '@blindtest/shared';
+
+export interface MashupProgress {
+  mashupFoundByPlayer?: FoundCountMap;
+  mashupFoundByTeam?: FoundCountMap;
+  mashupBonusByPlayer?: FoundCountMap;
+  mashupBonusByTeam?: FoundCountMap;
+  songsRequired?: number;
+}
 
 export enum GameState {
   LOBBY = 'LOBBY',
@@ -28,6 +36,12 @@ export interface GameStoreState {
   artistBonusEnabled: boolean;
   difficultyBonusEnabled: boolean;
   audioDistortionEnabled: boolean;
+  mashupEnabled: boolean;
+  songsRequired: number;
+  mashupFoundByPlayer: FoundCountMap;
+  mashupFoundByTeam: FoundCountMap;
+  mashupBonusByPlayer: FoundCountMap;
+  mashupBonusByTeam: FoundCountMap;
   correctPlayers: string[];
   correctTeams: string[];
   bonusPlayers: string[];
@@ -51,6 +65,8 @@ export interface GameStoreState {
   setArtistBonusEnabled: (enabled: boolean) => void;
   setDifficultyBonusEnabled: (enabled: boolean) => void;
   setAudioDistortionEnabled: (enabled: boolean) => void;
+  setMashupEnabled: (enabled: boolean) => void;
+  setMashupProgress: (progress: MashupProgress) => void;
   setCorrectPlayers: (correctPlayers: string[]) => void;
   setCorrectTeams: (correctTeams: string[]) => void;
   setBonusPlayers: (bonusPlayers: string[]) => void;
@@ -75,6 +91,12 @@ const initialState = {
   artistBonusEnabled: false,
   difficultyBonusEnabled: false,
   audioDistortionEnabled: false,
+  mashupEnabled: false,
+  songsRequired: 1,
+  mashupFoundByPlayer: {},
+  mashupFoundByTeam: {},
+  mashupBonusByPlayer: {},
+  mashupBonusByTeam: {},
   correctPlayers: [],
   correctTeams: [],
   bonusPlayers: [],
@@ -147,6 +169,17 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   setAudioDistortionEnabled: (audioDistortionEnabled) => set({ audioDistortionEnabled }),
 
+  setMashupEnabled: (mashupEnabled) => set({ mashupEnabled }),
+
+  setMashupProgress: (progress) =>
+    set((prev) => ({
+      mashupFoundByPlayer: progress.mashupFoundByPlayer ?? prev.mashupFoundByPlayer,
+      mashupFoundByTeam: progress.mashupFoundByTeam ?? prev.mashupFoundByTeam,
+      mashupBonusByPlayer: progress.mashupBonusByPlayer ?? prev.mashupBonusByPlayer,
+      mashupBonusByTeam: progress.mashupBonusByTeam ?? prev.mashupBonusByTeam,
+      songsRequired: progress.songsRequired ?? prev.songsRequired,
+    })),
+
   setCorrectPlayers: (correctPlayers) => set({ correctPlayers }),
 
   setCorrectTeams: (correctTeams) => set({ correctTeams }),
@@ -183,6 +216,10 @@ export const useGameStore = create<GameStoreState>((set) => ({
       correctTeams: [],
       bonusPlayers: [],
       bonusTeams: [],
+      mashupFoundByPlayer: {},
+      mashupFoundByTeam: {},
+      mashupBonusByPlayer: {},
+      mashupBonusByTeam: {},
     }),
 
   setMasterId: (masterId) => set({ masterId }),
@@ -202,6 +239,12 @@ export const useGameStore = create<GameStoreState>((set) => ({
       artistBonusEnabled: data.artistBonusEnabled,
       difficultyBonusEnabled: data.difficultyBonusEnabled,
       audioDistortionEnabled: data.audioDistortionEnabled,
+      mashupEnabled: data.mashupEnabled,
+      songsRequired: data.songsRequired,
+      mashupFoundByPlayer: data.mashupFoundByPlayer,
+      mashupFoundByTeam: data.mashupFoundByTeam,
+      mashupBonusByPlayer: data.mashupBonusByPlayer,
+      mashupBonusByTeam: data.mashupBonusByTeam,
       correctPlayers: data.correctPlayers,
       correctTeams: data.correctTeams,
       bonusPlayers: data.bonusPlayers,

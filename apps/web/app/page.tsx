@@ -10,7 +10,7 @@ const STEPS = [
   {
     icon: "🎛️",
     title: "Crée un salon",
-    text: "Choisis le mode (solo ou par équipe), le nombre de manches et le bonus artiste.",
+    text: "Choisis solo ou équipes, active le mashup si tu veux, puis le nombre de manches et les bonus.",
   },
   {
     icon: "📱",
@@ -24,7 +24,7 @@ const STEPS = [
   },
 ];
 
-const FEATURES = ["Solo ou par équipe", "Bonus artiste", "Temps réel", "Rejoindre depuis un téléphone"];
+const FEATURES = ["Solo ou par équipe", "Mashup", "Bonus artiste", "Temps réel", "Rejoindre depuis un téléphone"];
 
 export default function Home() {
   const { socket, isConnected } = useSocketStore();
