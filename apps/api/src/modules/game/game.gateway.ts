@@ -231,6 +231,8 @@ export class GameGateway
       audioDistortionEnabled: game?.audioDistortionEnabled ?? false,
       mashupEnabled: game?.mashupEnabled ?? false,
       eliminationEnabled: game?.eliminationEnabled ?? false,
+      yearModeEnabled: game?.yearModeEnabled ?? false,
+      timelineEnabled: game?.timelineEnabled ?? false,
     });
     return { ok: true };
   }
@@ -248,6 +250,8 @@ export class GameGateway
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
       eliminationEnabled?: boolean;
+      yearModeEnabled?: boolean;
+      timelineEnabled?: boolean;
     },
     @ConnectedSocket() client: Socket,
   ): SocketAck {
@@ -275,6 +279,8 @@ export class GameGateway
         audioDistortionEnabled: data.audioDistortionEnabled,
         mashupEnabled: data.mashupEnabled,
         eliminationEnabled: data.eliminationEnabled,
+        yearModeEnabled: data.yearModeEnabled,
+        timelineEnabled: data.timelineEnabled,
       },
       clientId,
     );
@@ -411,6 +417,8 @@ export class GameGateway
       audioDistortionEnabled: game.audioDistortionEnabled,
       mashupEnabled: game.mashupEnabled,
       eliminationEnabled: game.eliminationEnabled,
+      yearModeEnabled: game.yearModeEnabled,
+      timelineEnabled: game.timelineEnabled,
     };
   }
 
@@ -441,6 +449,15 @@ export class GameGateway
       audioDistortionEnabled: game.audioDistortionEnabled,
       mashupEnabled: game.mashupEnabled,
       eliminationEnabled: game.eliminationEnabled,
+      yearModeEnabled: game.yearModeEnabled,
+      timelineEnabled: game.timelineEnabled,
+      timelineTracks: game.timelineEnabled
+        ? game.getCurrentTimelineTracks().map((t) => {
+            if (revealTrack) return t as SyncTrack;
+            const { year: _year, ...rest } = t;
+            return rest as SyncTrack;
+          })
+        : undefined,
       eliminatedPlayers: Array.from(game.eliminatedPlayers),
       eliminatedTeams: Array.from(game.eliminatedTeams),
       correctPlayers: Array.from(game.correctPlayersForCurrentRound),

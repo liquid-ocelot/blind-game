@@ -76,6 +76,8 @@ export interface GameCreatedPayload {
   audioDistortionEnabled: boolean;
   mashupEnabled: boolean;
   eliminationEnabled: boolean;
+  yearModeEnabled: boolean;
+  timelineEnabled: boolean;
 }
 
 /** Nombre de morceaux (ou de bonus artiste) déjà validés, indexé par id. */
@@ -91,6 +93,7 @@ export interface SyncTrack {
   duration?: number;
   startTimes?: number[];
   difficulty?: TrackDifficulty;
+  year?: number;
 }
 
 /** Piste de la manche a venir, envoyee au maitre pour qu'il la charge a l'avance. */
@@ -130,6 +133,9 @@ export interface GameSyncPayload {
   audioDistortionEnabled: boolean;
   mashupEnabled: boolean;
   eliminationEnabled: boolean;
+  yearModeEnabled: boolean;
+  timelineEnabled: boolean;
+  timelineTracks?: SyncTrack[];
   eliminatedPlayers: string[];
   eliminatedTeams: string[];
   correctPlayers: string[];

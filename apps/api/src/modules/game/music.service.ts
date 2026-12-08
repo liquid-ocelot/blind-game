@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { parseTrackDifficulty, TrackDifficulty } from '@blindtest/shared';
+import { parseTrackDifficulty, parseTrackYear, TrackDifficulty } from '@blindtest/shared';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -24,6 +24,7 @@ export interface MusicTrack {
   duration?: number;
   startTimes?: number[];
   difficulty?: TrackDifficulty;
+  year?: number;
 }
 
 @Injectable()
@@ -129,7 +130,7 @@ export class MusicService implements OnModuleInit {
   readTrackMetadata(
     nameWithoutExt: string,
     originalFileName: string,
-  ): { author?: string; startTimes?: number[]; difficulty: TrackDifficulty } {
+  ): { author?: string; startTimes?: number[]; difficulty: TrackDifficulty; year?: number } {
     const metadataDir = this.getMetadataDirectory();
     const txtFilePath = join(metadataDir, `${nameWithoutExt}.txt`);
     const altTxtFilePath = join(metadataDir, `${originalFileName}.txt`);
@@ -185,8 +186,10 @@ export class MusicService implements OnModuleInit {
 
       // Ligne 3 : difficulte (easy, normal, hard). Vide ou inconnue = normal.
       const difficulty = parseTrackDifficulty(lines[2]);
+      // Ligne 4 : annee de sortie (4 chiffres, ex: 1998).
+      const year = parseTrackYear(lines[3]);
 
-      return { author, startTimes, difficulty };
+      return { author, startTimes, difficulty, year };
     } catch (err) {
       console.error(`Error reading metadata file ${targetPath}:`, err);
       return { difficulty: parseTrackDifficulty() };
@@ -378,6 +381,7 @@ export class MusicService implements OnModuleInit {
             duration,
             startTimes: metadata.startTimes,
             difficulty: metadata.difficulty,
+            year: metadata.year,
           };
         });
     } catch (err) {

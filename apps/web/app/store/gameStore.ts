@@ -39,6 +39,9 @@ export interface GameStoreState {
   audioDistortionEnabled: boolean;
   mashupEnabled: boolean;
   eliminationEnabled: boolean;
+  yearModeEnabled: boolean;
+  timelineEnabled: boolean;
+  timelineTracks: { id?: string; title?: string; author?: string; artist?: string; year?: number }[];
   eliminatedPlayers: string[];
   eliminatedTeams: string[];
   songsRequired: number;
@@ -71,6 +74,9 @@ export interface GameStoreState {
   setAudioDistortionEnabled: (enabled: boolean) => void;
   setMashupEnabled: (enabled: boolean) => void;
   setEliminationEnabled: (enabled: boolean) => void;
+  setYearModeEnabled: (enabled: boolean) => void;
+  setTimelineEnabled: (enabled: boolean) => void;
+  setTimelineTracks: (tracks: { id?: string; title?: string; author?: string; artist?: string; year?: number }[]) => void;
   setEliminatedPlayers: (eliminatedPlayers: string[]) => void;
   setEliminatedTeams: (eliminatedTeams: string[]) => void;
   setMashupProgress: (progress: MashupProgress) => void;
@@ -100,6 +106,9 @@ const initialState = {
   audioDistortionEnabled: false,
   mashupEnabled: false,
   eliminationEnabled: false,
+  yearModeEnabled: false,
+  timelineEnabled: false,
+  timelineTracks: [],
   eliminatedPlayers: [],
   eliminatedTeams: [],
   songsRequired: 1,
@@ -183,6 +192,12 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   setEliminationEnabled: (eliminationEnabled) => set({ eliminationEnabled }),
 
+  setYearModeEnabled: (yearModeEnabled) => set({ yearModeEnabled }),
+
+  setTimelineEnabled: (timelineEnabled) => set({ timelineEnabled }),
+
+  setTimelineTracks: (timelineTracks) => set({ timelineTracks }),
+
   setEliminatedPlayers: (eliminatedPlayers) => set({ eliminatedPlayers }),
 
   setEliminatedTeams: (eliminatedTeams) => set({ eliminatedTeams }),
@@ -257,6 +272,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
       audioDistortionEnabled: data.audioDistortionEnabled,
       mashupEnabled: data.mashupEnabled,
       eliminationEnabled: data.eliminationEnabled,
+      yearModeEnabled: data.yearModeEnabled,
+      timelineEnabled: data.timelineEnabled,
+      timelineTracks: data.timelineTracks ?? [],
       eliminatedPlayers: data.eliminatedPlayers,
       eliminatedTeams: data.eliminatedTeams,
       songsRequired: data.songsRequired,

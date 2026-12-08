@@ -26,6 +26,7 @@ export interface SocketTrack {
   duration?: number;
   startTimes?: number[];
   difficulty?: TrackDifficulty;
+  year?: number;
 }
 
 export interface ServerToClientEvents {
@@ -48,6 +49,8 @@ export interface ServerToClientEvents {
     audioDistortionEnabled?: boolean;
     mashupEnabled?: boolean;
     eliminationEnabled?: boolean;
+    yearModeEnabled?: boolean;
+    timelineEnabled?: boolean;
   }) => void;
   [ServerEvents.ROUND_PREPARE]: (data: RoundPreparePayload) => void;
   [ServerEvents.ROUND_STARTED]: (data: {
@@ -61,6 +64,9 @@ export interface ServerToClientEvents {
     mashupStartTime?: number;
     mashupEnabled?: boolean;
     eliminationEnabled?: boolean;
+    yearModeEnabled?: boolean;
+    timelineEnabled?: boolean;
+    timelineTracks?: SocketTrack[];
     eliminatedPlayers?: string[];
     eliminatedTeams?: string[];
     songsRequired?: number;
@@ -87,6 +93,9 @@ export interface ServerToClientEvents {
     artistBonusEnabled?: boolean;
     mashupEnabled?: boolean;
     eliminationEnabled?: boolean;
+    yearModeEnabled?: boolean;
+    timelineEnabled?: boolean;
+    timelineTracks?: SocketTrack[];
     eliminatedPlayers?: string[];
     eliminatedTeams?: string[];
     roundEliminatedPlayers?: string[];
@@ -163,6 +172,8 @@ export interface ServerToClientEvents {
     audioDistortionEnabled?: boolean;
     mashupEnabled?: boolean;
     eliminationEnabled?: boolean;
+    yearModeEnabled?: boolean;
+    timelineEnabled?: boolean;
   }) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
 }
@@ -200,6 +211,8 @@ export interface ClientToServerEvents {
     audioDistortionEnabled?: boolean;
     mashupEnabled?: boolean;
     eliminationEnabled?: boolean;
+    yearModeEnabled?: boolean;
+    timelineEnabled?: boolean;
   }) => void;
   [ClientEvents.SELECT_TEAM]: (data: {
     gameCode: string;

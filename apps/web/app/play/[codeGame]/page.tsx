@@ -51,6 +51,12 @@ export default function PlayPage() {
     setMashupEnabled,
     eliminationEnabled,
     setEliminationEnabled,
+    yearModeEnabled,
+    setYearModeEnabled,
+    timelineEnabled,
+    setTimelineEnabled,
+    timelineTracks,
+    setTimelineTracks,
     eliminatedPlayers,
     setEliminatedPlayers,
     eliminatedTeams,
@@ -80,6 +86,7 @@ export default function PlayPage() {
   const [joinError, setJoinError] = useState('');
   const [answer, setAnswer] = useState('');
   const [submittedAnswer, setSubmittedAnswer] = useState<string | null>(null);
+  const [timelineOrder, setTimelineOrder] = useState<string[]>([]);
   const [artistAnswer, setArtistAnswer] = useState('');
   const [submittedBonusAnswer, setSubmittedBonusAnswer] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
@@ -248,11 +255,15 @@ export default function PlayPage() {
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
       eliminationEnabled?: boolean;
+      yearModeEnabled?: boolean;
+      timelineEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
       setEliminatedPlayers([]);
       setEliminatedTeams([]);
+      setTimelineTracks([]);
+      setTimelineOrder([]);
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
       }
@@ -261,6 +272,12 @@ export default function PlayPage() {
       }
       if (typeof data?.eliminationEnabled === 'boolean') {
         setEliminationEnabled(data.eliminationEnabled);
+      }
+      if (typeof data?.yearModeEnabled === 'boolean') {
+        setYearModeEnabled(data.yearModeEnabled);
+      }
+      if (typeof data?.timelineEnabled === 'boolean') {
+        setTimelineEnabled(data.timelineEnabled);
       }
       setHasAnsweredCorrectly(false);
       setHasBonusAnswered(false);
@@ -303,6 +320,9 @@ export default function PlayPage() {
       teams?: Team[];
       artistBonusEnabled?: boolean;
       mashupEnabled?: boolean;
+      yearModeEnabled?: boolean;
+      timelineEnabled?: boolean;
+      timelineTracks?: { id?: string; title?: string; author?: string; artist?: string; year?: number }[];
       songsRequired?: number;
       mashupFoundByPlayer?: Record<string, number>;
       mashupFoundByTeam?: Record<string, number>;
@@ -320,6 +340,19 @@ export default function PlayPage() {
       if (data?.teams) setTeams(data.teams);
       if (typeof data?.artistBonusEnabled === 'boolean') {
         setArtistBonusEnabled(data.artistBonusEnabled);
+      }
+      if (typeof data?.yearModeEnabled === 'boolean') {
+        setYearModeEnabled(data.yearModeEnabled);
+      }
+      if (typeof data?.timelineEnabled === 'boolean') {
+        setTimelineEnabled(data.timelineEnabled);
+      }
+      if (Array.isArray(data?.timelineTracks)) {
+        setTimelineTracks(data.timelineTracks);
+        setTimelineOrder(data.timelineTracks.map((t) => t.id ?? '').filter(Boolean));
+      } else {
+        setTimelineTracks([]);
+        setTimelineOrder([]);
       }
       setTimeLeft(data.duration || 30);
       setSubmittedAnswer(null);
@@ -559,6 +592,8 @@ export default function PlayPage() {
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
       eliminationEnabled?: boolean;
+      yearModeEnabled?: boolean;
+      timelineEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
@@ -568,6 +603,12 @@ export default function PlayPage() {
       }
       if (typeof data?.eliminationEnabled === 'boolean') {
         setEliminationEnabled(data.eliminationEnabled);
+      }
+      if (typeof data?.yearModeEnabled === 'boolean') {
+        setYearModeEnabled(data.yearModeEnabled);
+      }
+      if (typeof data?.timelineEnabled === 'boolean') {
+        setTimelineEnabled(data.timelineEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -589,6 +630,10 @@ export default function PlayPage() {
     function onSync(data: GameSyncPayload) {
       setMashupEnabled(data.mashupEnabled);
       setEliminationEnabled(data.eliminationEnabled);
+      setYearModeEnabled(data.yearModeEnabled);
+      setTimelineEnabled(data.timelineEnabled);
+      setTimelineTracks(data.timelineTracks ?? []);
+      setTimelineOrder((data.timelineTracks ?? []).map((t) => t.id ?? '').filter(Boolean));
       setEliminatedPlayers(data.eliminatedPlayers);
       setEliminatedTeams(data.eliminatedTeams);
       setMashupProgress({
@@ -801,10 +846,31 @@ export default function PlayPage() {
   const activeOptions = [
     mashupEnabled ? 'Mashup (2 musiques)' : null,
     eliminationEnabled ? 'Élimination (Battle Royale)' : null,
+    yearModeEnabled ? 'Mode Année' : null,
+    timelineEnabled ? 'Mode Chronologie' : null,
     artistBonusEnabled ? 'Bonus artiste' : null,
     difficultyBonusEnabled ? `Bonus difficulté (+${HARD_TRACK_BONUS_POINTS} pts)` : null,
     audioDistortionEnabled ? 'Audio distordu' : null,
   ].filter((label): label is string => label !== null);
+
+  const moveTimelineItem = (index: number, delta: -1 | 1) => {
+    setTimelineOrder((prev) => {
+      const nextIndex = index + delta;
+      if (nextIndex < 0 || nextIndex >= prev.length) return prev;
+      const copy = [...prev];
+      [copy[index], copy[nextIndex]] = [copy[nextIndex], copy[index]];
+      return copy;
+    });
+  };
+
+  const handleSendTimelineAnswer = () => {
+    if (!socket || !isConnected || timelineOrder.length === 0) return;
+    socket.emit(ClientEvents.ANSWER, {
+      gameCode: codeGame,
+      answer: timelineOrder.join(','),
+    });
+    setSubmittedAnswer(timelineOrder.join(','));
+  };
 
   const isCurrentPlayerEliminated =
     eliminationEnabled &&
@@ -1005,6 +1071,121 @@ export default function PlayPage() {
                   </p>
                 </div>
               </div>
+            ) : timelineEnabled && timelineTracks.length > 0 ? (
+              hasMainAnswer ? (
+                <div className="flex flex-col items-center justify-center p-6 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-xl text-center gap-2">
+                  <span className="text-3xl">⏳</span>
+                  <h3 className="text-lg font-bold text-green-800 dark:text-green-300">
+                    Ordre chronologique validé !
+                  </h3>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {gameMode === GameMode.TEAM
+                      ? 'En attente des autres équipes...'
+                      : 'En attente des autres joueurs...'}
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <p className="text-sm font-semibold text-teal-700 dark:text-teal-300">
+                    ⏳ Classez ces morceaux du plus ancien (1) au plus récent ({timelineOrder.length}) :
+                  </p>
+                  <div className="flex flex-col gap-2">
+                    {timelineOrder.map((trackId, index) => {
+                      const item = timelineTracks.find((t) => t.id === trackId);
+                      return (
+                        <div
+                          key={trackId}
+                          className="flex items-center justify-between gap-2 p-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-6 h-6 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                              {index + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-zinc-900 dark:text-white truncate">
+                                {item?.title || trackId}
+                              </p>
+                              {(item?.author || item?.artist) && (
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                                  {item.author || item.artist}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => moveTimelineItem(index, -1)}
+                              disabled={index === 0}
+                              className="px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-bold disabled:opacity-30 cursor-pointer"
+                              aria-label="Monter"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveTimelineItem(index, 1)}
+                              disabled={index === timelineOrder.length - 1}
+                              className="px-2 py-1 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs font-bold disabled:opacity-30 cursor-pointer"
+                              aria-label="Descendre"
+                            >
+                              ↓
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSendTimelineAnswer}
+                    className="w-full rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-3 text-base shadow-md transition-colors cursor-pointer"
+                  >
+                    Valider l&apos;ordre chronologique
+                  </button>
+                </div>
+              )
+            ) : yearModeEnabled ? (
+              hasMainAnswer ? (
+                <div className="flex flex-col items-center justify-center p-6 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-xl text-center gap-2">
+                  <span className="text-3xl">📅</span>
+                  <h3 className="text-lg font-bold text-green-800 dark:text-green-300">
+                    Année enregistrée !
+                  </h3>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    En attente de la fin de la manche...
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleSendAnswer} className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="yearAnswerInput"
+                      className="text-sm font-semibold text-sky-700 dark:text-sky-300"
+                    >
+                      📅 Quelle est l&apos;année de sortie de ce morceau ?
+                    </label>
+                    <input
+                      id="yearAnswerInput"
+                      type="number"
+                      min={1900}
+                      max={2100}
+                      value={answer}
+                      onChange={(e) => setAnswer(e.target.value)}
+                      placeholder="Ex: 1998"
+                      autoFocus
+                      className="px-4 py-3 border border-sky-300 dark:border-sky-700 rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-sky-500 text-zinc-900 dark:text-white text-base font-mono"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!answer.trim()}
+                    className="w-full rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold px-5 py-3 text-base shadow-md transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    Valider l&apos;année
+                  </button>
+                </form>
+              )
             ) : mashupEnabled ? (
               mashupSettled ? (
                 <div className="flex flex-col items-center justify-center p-6 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-xl text-center gap-3">

@@ -1266,4 +1266,116 @@ describe('GameService', () => {
       expect(game.players.every((p) => !p.eliminated)).toBe(true);
     });
   });
+
+  describe('year mode and metadata 4th line', () => {
+    it('reads release year from the 4th line of metadata txt file', () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blindtest-year-'));
+      const metaDir = path.join(tmpDir, 'metadata');
+      fs.mkdirSync(metaDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(metaDir, 'Bohemian Rhapsody.txt'),
+        'Queen\n13, 30\nhard\n1975\n',
+        'utf-8',
+      );
+      (musicService as any).musicDir = tmpDir;
+
+      const meta = musicService.readTrackMetadata('Bohemian Rhapsody', 'Bohemian Rhapsody.mp3');
+      expect(meta.author).toBe('Queen');
+      expect(meta.difficulty).toBe('hard');
+      expect(meta.year).toBe(1975);
+
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it('awards proximity points based on year difference in year mode', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      service.updateRoomSettings(code, { yearModeEnabled: true }, 'master-1');
+      game.state = GameState.PLAYING;
+      game.currentRound = 1;
+      game.tracks = [
+        { id: '1', filename: 'a.mp3', title: 'Song A', url: '/a.mp3', year: 1998 },
+      ];
+      game.players = [
+        { id: 'p1', name: 'Exact', score: 0 },
+        { id: 'p2', name: 'Close1', score: 0 },
+        { id: 'p3', name: 'Close4', score: 0 },
+        { id: 'p4', name: 'Far', score: 0 },
+      ];
+      game.startRound();
+
+      const c1 = { id: 'p1', emit: jest.fn() } as unknown as Socket;
+      const c2 = { id: 'p2', emit: jest.fn() } as unknown as Socket;
+      const c3 = { id: 'p3', emit: jest.fn() } as unknown as Socket;
+      const c4 = { id: 'p4', emit: jest.fn() } as unknown as Socket;
+
+      service.verifyAnswer(code, '1998', c1);
+      service.verifyAnswer(code, '1999', c2);
+      service.verifyAnswer(code, '1994', c3);
+      service.verifyAnswer(code, '1970', c4);
+
+      expect(game.players.find((p) => p.id === 'p1')?.score).toBe(100);
+      expect(game.players.find((p) => p.id === 'p2')?.score).toBe(80);
+      expect(game.players.find((p) => p.id === 'p3')?.score).toBe(40);
+      expect(game.players.find((p) => p.id === 'p4')?.score).toBe(0);
+    });
+  });
+
+  describe('timeline mode (chronologie solo et équipe)', () => {
+    it('keeps current game mode (SOLO) and assigns timeline tracks per round', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      service.updateRoomSettings(code, { timelineEnabled: true }, 'master-1');
+
+      expect(game.timelineEnabled).toBe(true);
+      expect(game.gameMode).toBe(GameMode.SOLO);
+
+      const catalog = [
+        { id: '1', filename: 'a.mp3', title: 'A', url: '/a', year: 1980 },
+        { id: '2', filename: 'b.mp3', title: 'B', url: '/b', year: 1990 },
+        { id: '3', filename: 'c.mp3', title: 'C', url: '/c', year: 2000 },
+        { id: '4', filename: 'd.mp3', title: 'D', url: '/d', year: 2010 },
+      ];
+      game.totalRounds = 2;
+      service.assignRoundTracks(game, catalog);
+
+      expect(game.getTimelineTracksForRound(1)).toHaveLength(4);
+      expect(game.getTimelineTracksForRound(2)).toHaveLength(4);
+    });
+
+    it('awards 100 pts for exact chronological order and partial points otherwise', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      service.updateRoomSettings(code, { timelineEnabled: true }, 'master-1');
+      game.state = GameState.PLAYING;
+      game.currentRound = 1;
+      game.teams = DEFAULT_TEAMS.slice(0, 2).map((t) => ({ ...t, score: 0 }));
+      game.players = [
+        { id: 'p1', name: 'Alice', score: 0, teamId: 'team-red' },
+        { id: 'p2', name: 'Bob', score: 0, teamId: 'team-blue' },
+      ];
+      game.timelineTracksByRound = [
+        [
+          { id: 't3', filename: 'c.mp3', title: 'C', url: '/c', year: 2000 },
+          { id: 't1', filename: 'a.mp3', title: 'A', url: '/a', year: 1980 },
+          { id: 't4', filename: 'd.mp3', title: 'D', url: '/d', year: 2010 },
+          { id: 't2', filename: 'b.mp3', title: 'B', url: '/b', year: 1990 },
+        ],
+      ];
+      game.tracks = [game.timelineTracksByRound[0][0]];
+      game.startRound();
+
+      const c1 = { id: 'p1', emit: jest.fn() } as unknown as Socket;
+      const c2 = { id: 'p2', emit: jest.fn() } as unknown as Socket;
+
+      // Exact order: 1980, 1990, 2000, 2010
+      service.verifyAnswer(code, 't1,t2,t3,t4', c1);
+      // Partial order: 2 out of 4 right (t1 and t4 in right slots)
+      service.verifyAnswer(code, 't1,t3,t2,t4', c2);
+
+      expect(game.players.find((p) => p.id === 'p1')?.score).toBe(100);
+      expect(game.players.find((p) => p.id === 'p2')?.score).toBe(40);
+      expect(game.haveAllPlayersAnswered()).toBe(true);
+    });
+  });
 });

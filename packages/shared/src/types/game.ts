@@ -31,6 +31,10 @@ export interface RoomSettings {
   mashupEnabled?: boolean;
   /** Mode élimination (battle royale) : à chaque manche, le dernier ou ceux qui ne trouvent pas sont éliminés. */
   eliminationEnabled?: boolean;
+  /** Mode Année : deviner l'année de sortie, points selon la proximité. */
+  yearModeEnabled?: boolean;
+  /** Mode Chronologie (en équipe) : classer plusieurs morceaux par ordre de sortie. */
+  timelineEnabled?: boolean;
 }
 
 /** Niveau de difficulte d'un morceau, defini a la 3e ligne de son fichier de metadonnees. */
@@ -52,6 +56,40 @@ export function parseTrackDifficulty(value?: string | null): TrackDifficulty {
   }
   return DEFAULT_TRACK_DIFFICULTY;
 }
+
+/**
+ * Convertit la 4e ligne d'un fichier de métadonnées (ou une saisie joueur) en année de sortie.
+ * Retourne undefined si la valeur n'est pas une année valide (1900-2100).
+ */
+export function parseTrackYear(value?: string | null): number | undefined {
+  const trimmed = (value ?? '').trim();
+  if (!/^\d{4}$/.test(trimmed)) {
+    return undefined;
+  }
+  const year = parseInt(trimmed, 10);
+  if (year < 1900 || year > 2100) {
+    return undefined;
+  }
+  return year;
+}
+
+/**
+ * Calcule les points gagnés en mode Année selon l'écart avec l'année réelle.
+ */
+export function calculateYearProximityPoints(
+  guessedYear: number,
+  actualYear: number,
+): number {
+  const diff = Math.abs(guessedYear - actualYear);
+  if (diff === 0) return 100;
+  if (diff <= 1) return 80;
+  if (diff <= 2) return 60;
+  if (diff <= 5) return 40;
+  if (diff <= 10) return 20;
+  return 0;
+}
+
+export const TIMELINE_TRACKS_PER_ROUND = 4;
 
 export const DEFAULT_TEAMS: Team[] = [
   { id: 'team-red', name: 'Équipe Rouge', color: '#EF4444' },

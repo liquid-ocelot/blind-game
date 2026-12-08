@@ -20,6 +20,11 @@ export class GameSession {
   mashupEnabled: boolean = false;
   /** Mode élimination (battle royale). */
   eliminationEnabled: boolean = false;
+  /** Mode Année : deviner l'année de sortie, points selon l'écart. */
+  yearModeEnabled: boolean = false;
+  /** Mode Chronologie (en équipe) : classer plusieurs morceaux par ordre de sortie. */
+  timelineEnabled: boolean = false;
+  timelineTracksByRound: MusicTrack[][] = [];
   eliminatedPlayers: Set<string> = new Set();
   eliminatedTeams: Set<string> = new Set();
   /** Ordre dans lequel les joueurs/équipes ont trouvé la réponse principale sur la manche. */
@@ -93,6 +98,33 @@ export class GameSession {
   setEliminationEnabled(enabled: boolean): boolean {
     this.eliminationEnabled = Boolean(enabled);
     return this.eliminationEnabled;
+  }
+
+  setYearModeEnabled(enabled: boolean): boolean {
+    this.yearModeEnabled = Boolean(enabled);
+    if (this.yearModeEnabled) {
+      this.timelineEnabled = false;
+    }
+    return this.yearModeEnabled;
+  }
+
+  setTimelineEnabled(enabled: boolean): boolean {
+    this.timelineEnabled = Boolean(enabled);
+    if (this.timelineEnabled) {
+      this.yearModeEnabled = false;
+    }
+    return this.timelineEnabled;
+  }
+
+  getTimelineTracksForRound(round: number): MusicTrack[] {
+    if (!this.timelineEnabled || round <= 0) {
+      return [];
+    }
+    return this.timelineTracksByRound[round - 1] ?? [];
+  }
+
+  getCurrentTimelineTracks(): MusicTrack[] {
+    return this.getTimelineTracksForRound(this.currentRound);
   }
 
   isPlayerEliminated(playerId: string): boolean {
@@ -262,6 +294,7 @@ export class GameSession {
     this.roundTeamAnswerOrder = [];
     this.tracks = [];
     this.mashupTracks = [];
+    this.timelineTracksByRound = [];
     this.mashupPlaybackStartSec = 0;
     this.clearMashupProgress();
     this.audioReadyRound = 0;

@@ -80,6 +80,10 @@ export default function RoomPage() {
     setMashupEnabled,
     eliminationEnabled,
     setEliminationEnabled,
+    yearModeEnabled,
+    setYearModeEnabled,
+    timelineEnabled,
+    setTimelineEnabled,
     setEliminatedPlayers,
     setEliminatedTeams,
     correctPlayers,
@@ -654,6 +658,40 @@ export default function RoomPage() {
     }
   };
 
+  // Mode Année (réservé au maître de jeu)
+  const handleYearModeChange = (enabled: boolean) => {
+    setYearModeEnabled(enabled);
+    if (enabled) setTimelineEnabled(false);
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds,
+        gameMode,
+        teams,
+        yearModeEnabled: enabled,
+        ...(enabled ? { timelineEnabled: false } : {}),
+      });
+    }
+  };
+
+  // Mode Chronologie (réservé au maître de jeu)
+  const handleTimelineChange = (enabled: boolean) => {
+    setTimelineEnabled(enabled);
+    if (enabled) {
+      setYearModeEnabled(false);
+    }
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds,
+        gameMode,
+        teams,
+        timelineEnabled: enabled,
+        ...(enabled ? { yearModeEnabled: false } : {}),
+      });
+    }
+  };
+
   // Modification de la distorsion audio (réservé au maître de jeu)
   const handleAudioDistortionChange = (enabled: boolean) => {
     setAudioDistortionEnabled(enabled);
@@ -727,6 +765,8 @@ export default function RoomPage() {
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
       eliminationEnabled?: boolean;
+      yearModeEnabled?: boolean;
+      timelineEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
@@ -741,6 +781,12 @@ export default function RoomPage() {
       }
       if (typeof data?.eliminationEnabled === 'boolean') {
         setEliminationEnabled(data.eliminationEnabled);
+      }
+      if (typeof data?.yearModeEnabled === 'boolean') {
+        setYearModeEnabled(data.yearModeEnabled);
+      }
+      if (typeof data?.timelineEnabled === 'boolean') {
+        setTimelineEnabled(data.timelineEnabled);
       }
       if (data?.code) setCode(data.code);
       if (data?.totalRounds) setTotalRounds(data.totalRounds);
@@ -981,6 +1027,8 @@ export default function RoomPage() {
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
       eliminationEnabled?: boolean;
+      yearModeEnabled?: boolean;
+      timelineEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
@@ -990,6 +1038,12 @@ export default function RoomPage() {
       }
       if (typeof data?.eliminationEnabled === 'boolean') {
         setEliminationEnabled(data.eliminationEnabled);
+      }
+      if (typeof data?.yearModeEnabled === 'boolean') {
+        setYearModeEnabled(data.yearModeEnabled);
+      }
+      if (typeof data?.timelineEnabled === 'boolean') {
+        setTimelineEnabled(data.timelineEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -1011,6 +1065,8 @@ export default function RoomPage() {
     function onSync(data: GameSyncPayload) {
       setMashupEnabled(data.mashupEnabled);
       setEliminationEnabled(data.eliminationEnabled);
+      setYearModeEnabled(data.yearModeEnabled);
+      setTimelineEnabled(data.timelineEnabled);
       setEliminatedPlayers(data.eliminatedPlayers);
       setEliminatedTeams(data.eliminatedTeams);
       setFinalResults(
@@ -1640,6 +1696,16 @@ export default function RoomPage() {
                     💀 Mode Élimination
                   </span>
                 )}
+                {yearModeEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-50 dark:bg-sky-950/40 rounded-lg border border-sky-200 dark:border-sky-800 text-xs font-bold text-sky-700 dark:text-sky-300 shadow-sm">
+                    📅 Mode Année
+                  </span>
+                )}
+                {timelineEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-50 dark:bg-teal-950/40 rounded-lg border border-teal-200 dark:border-teal-800 text-xs font-bold text-teal-700 dark:text-teal-300 shadow-sm">
+                    ⏳ Mode Chronologie
+                  </span>
+                )}
                 <span className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400 px-3 py-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700 shadow-sm">
                   {totalRounds || 5} manches
                 </span>
@@ -1761,6 +1827,88 @@ export default function RoomPage() {
                   }`}
                 >
                   {eliminationEnabled ? '✓ Activé' : '✕ Désactivé'}
+                </span>
+              )}
+            </div>
+
+            {/* Mode Année */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
+              <div>
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
+                  Mode Année :
+                </span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Devinez l&apos;année de sortie du morceau. Les points dépendent de l&apos;écart.
+                </p>
+              </div>
+              {isMasterUser ? (
+                <button
+                  type="button"
+                  onClick={() => handleYearModeChange(!yearModeEnabled)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 ${
+                    yearModeEnabled ? 'bg-sky-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                  role="switch"
+                  aria-checked={yearModeEnabled}
+                  aria-label="Mode année"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      yearModeEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    yearModeEnabled
+                      ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {yearModeEnabled ? '✓ Activé' : '✕ Désactivé'}
+                </span>
+              )}
+            </div>
+
+            {/* Mode Chronologie */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
+              <div>
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
+                  Mode Chronologie :
+                </span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Classez plusieurs morceaux du plus ancien au plus récent selon leur année de sortie.
+                </p>
+              </div>
+              {isMasterUser ? (
+                <button
+                  type="button"
+                  onClick={() => handleTimelineChange(!timelineEnabled)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 ${
+                    timelineEnabled ? 'bg-teal-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                  role="switch"
+                  aria-checked={timelineEnabled}
+                  aria-label="Mode chronologie"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      timelineEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    timelineEnabled
+                      ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {timelineEnabled ? '✓ Activé' : '✕ Désactivé'}
                 </span>
               )}
             </div>

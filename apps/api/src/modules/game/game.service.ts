@@ -9,6 +9,9 @@ import {
   Team,
   Player,
   HARD_TRACK_BONUS_POINTS,
+  TIMELINE_TRACKS_PER_ROUND,
+  parseTrackYear,
+  calculateYearProximityPoints,
 } from '@blindtest/shared';
 import { MusicService, MusicTrack } from './music.service';
 import { resolveClientId } from './client-id';
@@ -84,6 +87,8 @@ export class GameService {
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
       eliminationEnabled?: boolean;
+      yearModeEnabled?: boolean;
+      timelineEnabled?: boolean;
     },
     clientId: string,
   ) {
@@ -121,6 +126,12 @@ export class GameService {
     }
     if (typeof settings.eliminationEnabled === 'boolean') {
       game.setEliminationEnabled(settings.eliminationEnabled);
+    }
+    if (typeof settings.yearModeEnabled === 'boolean') {
+      game.setYearModeEnabled(settings.yearModeEnabled);
+    }
+    if (typeof settings.timelineEnabled === 'boolean') {
+      game.setTimelineEnabled(settings.timelineEnabled);
     }
 
     return game;
@@ -165,6 +176,16 @@ export class GameService {
 
     const playerId = resolveClientId(client);
 
+    if (game.timelineEnabled) {
+      this.verifyTimelineAnswer(client, game, playerId, answer);
+      return;
+    }
+
+    if (game.yearModeEnabled) {
+      this.verifyYearAnswer(client, game, playerId, answer, currentTrack);
+      return;
+    }
+
     if (game.mashupEnabled && game.getCurrentMashupTrack()) {
       this.verifyMashupAnswer(client, game, playerId, cleanAnswer);
       return;
@@ -203,6 +224,146 @@ export class GameService {
         this.handleGoodBonusAnswer(client, game, playerId);
         return;
       }
+    }
+  }
+
+  private verifyYearAnswer(
+    client: Socket,
+    game: GameSession,
+    playerId: string,
+    rawAnswer: string,
+    currentTrack: MusicTrack,
+  ) {
+    if (!game.canPlayerAnswer(playerId)) {
+      return;
+    }
+    const guessedYear = parseTrackYear(rawAnswer);
+    if (guessedYear === undefined || typeof currentTrack.year !== 'number') {
+      return;
+    }
+
+    const basePoints = calculateYearProximityPoints(guessedYear, currentTrack.year);
+    const difficultyBonus = basePoints > 0 ? this.getDifficultyBonus(game, currentTrack) : 0;
+    const earnedPoints = basePoints + difficultyBonus;
+
+    const player = game.players.find((p) => p.id === playerId);
+    const newScore = (player?.score ?? 0) + earnedPoints;
+    if (player != null) {
+      player.score = newScore;
+    }
+
+    game.recordCorrectAnswer(playerId);
+
+    const teamScores = game.getTeamScores();
+    const progress = this.roundProgress(game);
+
+    client.emit(ServerEvents.VALID_ANSWER, {
+      newScore,
+      earnedPoints,
+      guessedYear,
+      yearDiff: Math.abs(guessedYear - currentTrack.year),
+      difficultyBonus,
+      teamScores,
+      teamId: player?.teamId,
+      artistBonusEnabled: false,
+      ...progress,
+    });
+
+    const room = `game:${game.code}`;
+    this.server?.to(room).emit(ServerEvents.SCORE_UPDATED, {
+      playerId: player?.id,
+      newScore,
+      players: game.players,
+      teamScores,
+      ...progress,
+    });
+
+    if (game.haveAllPlayersAnswered()) {
+      game.endRoundEarly();
+    }
+  }
+
+  private verifyTimelineAnswer(
+    client: Socket,
+    game: GameSession,
+    playerId: string,
+    rawAnswer: string,
+  ) {
+    if (!game.canPlayerAnswer(playerId)) {
+      return;
+    }
+    const roundTracks = game.getCurrentTimelineTracks();
+    if (roundTracks.length === 0) {
+      return;
+    }
+
+    const submittedIds = rawAnswer
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    if (submittedIds.length !== roundTracks.length) {
+      return;
+    }
+
+    const trackById = new Map(roundTracks.map((t) => [t.id, t]));
+    const uniqueSubmitted = new Set(submittedIds);
+    if (
+      uniqueSubmitted.size !== roundTracks.length ||
+      !submittedIds.every((id) => trackById.has(id))
+    ) {
+      return;
+    }
+
+    const sortedYears = roundTracks
+      .map((t) => t.year ?? 0)
+      .sort((a, b) => a - b);
+
+    let correctPositions = 0;
+    for (let i = 0; i < submittedIds.length; i++) {
+      const submittedTrack = trackById.get(submittedIds[i]);
+      if ((submittedTrack?.year ?? 0) === sortedYears[i]) {
+        correctPositions++;
+      }
+    }
+
+    const earnedPoints =
+      correctPositions === roundTracks.length
+        ? 100
+        : Math.round((correctPositions / roundTracks.length) * 80);
+
+    const player = game.players.find((p) => p.id === playerId);
+    const newScore = (player?.score ?? 0) + earnedPoints;
+    if (player != null) {
+      player.score = newScore;
+    }
+
+    game.recordCorrectAnswer(playerId);
+
+    const teamScores = game.getTeamScores();
+    const progress = this.roundProgress(game);
+
+    client.emit(ServerEvents.VALID_ANSWER, {
+      newScore,
+      earnedPoints,
+      correctPositions,
+      totalPositions: roundTracks.length,
+      teamScores,
+      teamId: player?.teamId,
+      artistBonusEnabled: false,
+      ...progress,
+    });
+
+    const room = `game:${game.code}`;
+    this.server?.to(room).emit(ServerEvents.SCORE_UPDATED, {
+      playerId: player?.id,
+      newScore,
+      players: game.players,
+      teamScores,
+      ...progress,
+    });
+
+    if (game.haveAllPlayersAnswered()) {
+      game.endRoundEarly();
     }
   }
 
@@ -268,6 +429,8 @@ export class GameService {
       bonusTeams: Array.from(game.bonusTeamsForCurrentRound),
       mashupEnabled: game.mashupEnabled,
       eliminationEnabled: game.eliminationEnabled,
+      yearModeEnabled: game.yearModeEnabled,
+      timelineEnabled: game.timelineEnabled,
       eliminatedPlayers: Array.from(game.eliminatedPlayers),
       eliminatedTeams: Array.from(game.eliminatedTeams),
       songsRequired: game.mashupEnabled ? game.mashupSlotCount() : 1,
@@ -492,6 +655,36 @@ export class GameService {
    */
   assignRoundTracks(game: GameSession, availableTracks: MusicTrack[]) {
     const totalRounds = game.totalRounds || 5;
+    game.timelineTracksByRound = [];
+
+    if (game.timelineEnabled) {
+      const datedTracks = availableTracks.filter((t) => typeof t.year === 'number');
+      const pool = datedTracks.length >= 2 ? datedTracks : availableTracks;
+      const perRound = Math.min(TIMELINE_TRACKS_PER_ROUND, pool.length);
+      const primary: MusicTrack[] = [];
+
+      for (let i = 0; i < totalRounds; i++) {
+        const shuffled = this.shuffleTracks(pool);
+        const roundTracks = shuffled.slice(0, perRound);
+        game.timelineTracksByRound.push(roundTracks);
+        if (roundTracks[0]) {
+          primary.push(roundTracks[0]);
+        }
+      }
+
+      game.tracks = primary;
+      game.mashupTracks = [];
+      return;
+    }
+
+    if (game.yearModeEnabled) {
+      const datedTracks = availableTracks.filter((t) => typeof t.year === 'number');
+      const pool = datedTracks.length > 0 ? datedTracks : availableTracks;
+      game.tracks = this.selectTracksForGame(pool, totalRounds, game);
+      game.mashupTracks = [];
+      return;
+    }
+
     if (!game.mashupEnabled) {
       game.tracks = this.selectTracksForGame(availableTracks, totalRounds, game);
       game.mashupTracks = [];
@@ -670,6 +863,8 @@ export class GameService {
       audioDistortionEnabled: game.audioDistortionEnabled,
       mashupEnabled: game.mashupEnabled,
       eliminationEnabled: game.eliminationEnabled,
+      yearModeEnabled: game.yearModeEnabled,
+      timelineEnabled: game.timelineEnabled,
     });
     this.prepareRound(game, 1);
 
@@ -708,6 +903,9 @@ export class GameService {
         startTime,
         mashupTrack: mashupTrack ?? null,
         mashupStartTime,
+        timelineTracks: game.timelineEnabled
+          ? game.getCurrentTimelineTracks().map(({ year: _year, ...rest }) => rest)
+          : undefined,
         gameMode: game.gameMode,
         teams: game.getTeamScores(),
         artistBonusEnabled: game.artistBonusEnabled,
@@ -727,6 +925,7 @@ export class GameService {
         players: game.players,
         track,
         mashupTrack: game.getCurrentMashupTrack() ?? null,
+        timelineTracks: game.timelineEnabled ? game.getCurrentTimelineTracks() : undefined,
         gameMode: game.gameMode,
         teams: game.getTeamScores(),
         artistBonusEnabled: game.artistBonusEnabled,
