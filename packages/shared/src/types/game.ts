@@ -8,6 +8,7 @@ export interface Team {
   name: string;
   color: string;
   score?: number;
+  eliminated?: boolean;
 }
 
 export interface Player {
@@ -16,6 +17,7 @@ export interface Player {
   score?: number;
   teamId?: string | null;
   isHost?: boolean;
+  eliminated?: boolean;
 }
 
 export interface RoomSettings {
@@ -27,6 +29,8 @@ export interface RoomSettings {
   audioDistortionEnabled?: boolean;
   /** Deux morceaux joués en même temps : chaque titre trouvé rapporte ses points. */
   mashupEnabled?: boolean;
+  /** Mode élimination (battle royale) : à chaque manche, le dernier ou ceux qui ne trouvent pas sont éliminés. */
+  eliminationEnabled?: boolean;
 }
 
 /** Niveau de difficulte d'un morceau, defini a la 3e ligne de son fichier de metadonnees. */

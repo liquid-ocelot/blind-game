@@ -6,4 +6,5 @@ export class Player {
   score?: number;
   teamId?: string | null;
   isHost?: boolean;
+  eliminated?: boolean;
 }

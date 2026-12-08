@@ -18,6 +18,13 @@ export class GameSession {
   audioDistortionEnabled: boolean = false;
   /** Deux morceaux joués ensemble : un score par titre trouvé. */
   mashupEnabled: boolean = false;
+  /** Mode élimination (battle royale). */
+  eliminationEnabled: boolean = false;
+  eliminatedPlayers: Set<string> = new Set();
+  eliminatedTeams: Set<string> = new Set();
+  /** Ordre dans lequel les joueurs/équipes ont trouvé la réponse principale sur la manche. */
+  roundAnswerOrder: string[] = [];
+  roundTeamAnswerOrder: string[] = [];
   mashupTracks: MusicTrack[] = [];
   mashupPlaybackStartSec: number = 0;
   roundStartTime: number = 0;
@@ -81,6 +88,71 @@ export class GameSession {
   setMashupEnabled(enabled: boolean): boolean {
     this.mashupEnabled = Boolean(enabled);
     return this.mashupEnabled;
+  }
+
+  setEliminationEnabled(enabled: boolean): boolean {
+    this.eliminationEnabled = Boolean(enabled);
+    return this.eliminationEnabled;
+  }
+
+  isPlayerEliminated(playerId: string): boolean {
+    if (this.eliminatedPlayers.has(playerId)) {
+      return true;
+    }
+    if (this.gameMode === GameMode.TEAM) {
+      const player = this.players.find((p) => p.id === playerId);
+      if (player?.teamId && this.eliminatedTeams.has(player.teamId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  isTeamEliminated(teamId: string): boolean {
+    return this.eliminatedTeams.has(teamId);
+  }
+
+  eliminatePlayer(playerId: string) {
+    this.eliminatedPlayers.add(playerId);
+    const player = this.players.find((p) => p.id === playerId);
+    if (player) {
+      player.eliminated = true;
+    }
+  }
+
+  eliminateTeam(teamId: string) {
+    this.eliminatedTeams.add(teamId);
+    for (const player of this.players) {
+      if (player.teamId === teamId) {
+        this.eliminatePlayer(player.id);
+      }
+    }
+  }
+
+  getActivePlayers(): Player[] {
+    return this.players.filter((p) => !this.isPlayerEliminated(p.id));
+  }
+
+  getActiveTeamIds(): string[] {
+    const ids = new Set<string>();
+    for (const player of this.players) {
+      if (player.teamId && !this.eliminatedTeams.has(player.teamId)) {
+        ids.add(player.teamId);
+      }
+    }
+    return Array.from(ids);
+  }
+
+  isEliminationFinished(): boolean {
+    if (!this.eliminationEnabled) {
+      return false;
+    }
+    if (this.gameMode === GameMode.TEAM) {
+      const activeTeams = this.getActiveTeamIds().length;
+      const activeUnassigned = this.getActivePlayers().filter((p) => !p.teamId).length;
+      return activeTeams + activeUnassigned <= 1;
+    }
+    return this.getActivePlayers().length <= 1;
   }
 
   setTotalRounds(rounds: number): number {
@@ -161,6 +233,7 @@ export class GameSession {
       return {
         ...team,
         score: totalScore,
+        eliminated: this.eliminatedTeams.has(team.id),
       };
     });
   }
@@ -171,6 +244,8 @@ export class GameSession {
     this.correctTeamsForCurrentRound.clear();
     this.bonusPlayersForCurrentRound.clear();
     this.bonusTeamsForCurrentRound.clear();
+    this.roundAnswerOrder = [];
+    this.roundTeamAnswerOrder = [];
     this.clearMashupProgress();
   }
 
@@ -181,6 +256,10 @@ export class GameSession {
     this.correctTeamsForCurrentRound.clear();
     this.bonusPlayersForCurrentRound.clear();
     this.bonusTeamsForCurrentRound.clear();
+    this.eliminatedPlayers.clear();
+    this.eliminatedTeams.clear();
+    this.roundAnswerOrder = [];
+    this.roundTeamAnswerOrder = [];
     this.tracks = [];
     this.mashupTracks = [];
     this.mashupPlaybackStartSec = 0;
@@ -195,9 +274,11 @@ export class GameSession {
     this.roundResolver = undefined;
     for (const player of this.players) {
       player.score = 0;
+      player.eliminated = false;
     }
     for (const team of this.teams) {
       team.score = 0;
+      team.eliminated = false;
     }
   }
 
@@ -248,6 +329,9 @@ export class GameSession {
   }
 
   canScoreMashupSlot(playerId: string, slot: number): boolean {
+    if (this.isPlayerEliminated(playerId)) {
+      return false;
+    }
     if (slot < 0 || slot >= this.mashupSlotCount()) {
       return false;
     }
@@ -264,6 +348,9 @@ export class GameSession {
   }
 
   canScoreMashupBonus(playerId: string, slot: number): boolean {
+    if (this.isPlayerEliminated(playerId)) {
+      return false;
+    }
     if (!this.artistBonusEnabled || slot < 0 || slot >= this.mashupSlotCount()) {
       return false;
     }
@@ -297,13 +384,19 @@ export class GameSession {
     }
     const required = this.mashupSlotCount();
     if ((this.mashupFoundByPlayer.get(playerId)?.size ?? 0) >= required) {
-      this.correctPlayersForCurrentRound.add(playerId);
+      if (!this.correctPlayersForCurrentRound.has(playerId)) {
+        this.correctPlayersForCurrentRound.add(playerId);
+        this.roundAnswerOrder.push(playerId);
+      }
     }
     if (
       player?.teamId &&
       (this.mashupFoundByTeam.get(player.teamId)?.size ?? 0) >= required
     ) {
-      this.correctTeamsForCurrentRound.add(player.teamId);
+      if (!this.correctTeamsForCurrentRound.has(player.teamId)) {
+        this.correctTeamsForCurrentRound.add(player.teamId);
+        this.roundTeamAnswerOrder.push(player.teamId);
+      }
     }
   }
 
@@ -426,6 +519,10 @@ export class GameSession {
   }
 
   canPlayerAnswer(playerId: string): boolean {
+    if (this.isPlayerEliminated(playerId)) {
+      return false;
+    }
+
     if (this.mashupEnabled && this.getCurrentMashupTrack()) {
       for (let slot = 0; slot < this.mashupSlotCount(); slot++) {
         if (this.canScoreMashupSlot(playerId, slot)) {
@@ -450,6 +547,10 @@ export class GameSession {
   }
 
   canPlayerAnswerBonus(playerId: string): boolean {
+    if (this.isPlayerEliminated(playerId)) {
+      return false;
+    }
+
     if (!this.artistBonusEnabled) {
       return false;
     }
@@ -492,10 +593,14 @@ export class GameSession {
   }
 
   recordCorrectAnswer(playerId: string) {
-    this.correctPlayersForCurrentRound.add(playerId);
+    if (!this.correctPlayersForCurrentRound.has(playerId)) {
+      this.correctPlayersForCurrentRound.add(playerId);
+      this.roundAnswerOrder.push(playerId);
+    }
     const player = this.players.find((p) => p.id === playerId);
-    if (player?.teamId) {
+    if (player?.teamId && !this.correctTeamsForCurrentRound.has(player.teamId)) {
       this.correctTeamsForCurrentRound.add(player.teamId);
+      this.roundTeamAnswerOrder.push(player.teamId);
     }
   }
 
@@ -508,17 +613,18 @@ export class GameSession {
   }
 
   haveAllPlayersAnswered(): boolean {
-    if (this.players.length === 0) {
+    const activePlayers = this.getActivePlayers();
+    if (activePlayers.length === 0) {
       return false;
     }
 
     if (this.gameMode === GameMode.TEAM) {
       const activeTeamIds = new Set(
-        this.players
+        activePlayers
           .filter((p) => Boolean(p.teamId))
           .map((p) => p.teamId as string)
       );
-      const unassignedPlayers = this.players.filter((p) => !p.teamId);
+      const unassignedPlayers = activePlayers.filter((p) => !p.teamId);
 
       if (activeTeamIds.size === 0 && unassignedPlayers.length === 0) {
         return false;
@@ -561,13 +667,13 @@ export class GameSession {
       return true;
     }
 
-    const allMain = this.players.every((p) => this.correctPlayersForCurrentRound.has(p.id));
+    const allMain = activePlayers.every((p) => this.correctPlayersForCurrentRound.has(p.id));
     if (!allMain) {
       return false;
     }
 
     if (this.artistBonusEnabled) {
-      return this.players.every((p) => this.bonusPlayersForCurrentRound.has(p.id));
+      return activePlayers.every((p) => this.bonusPlayersForCurrentRound.has(p.id));
     }
 
     return true;

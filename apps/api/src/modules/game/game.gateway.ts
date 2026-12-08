@@ -230,6 +230,7 @@ export class GameGateway
       difficultyBonusEnabled: game?.difficultyBonusEnabled ?? false,
       audioDistortionEnabled: game?.audioDistortionEnabled ?? false,
       mashupEnabled: game?.mashupEnabled ?? false,
+      eliminationEnabled: game?.eliminationEnabled ?? false,
     });
     return { ok: true };
   }
@@ -246,6 +247,7 @@ export class GameGateway
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
+      eliminationEnabled?: boolean;
     },
     @ConnectedSocket() client: Socket,
   ): SocketAck {
@@ -272,6 +274,7 @@ export class GameGateway
         difficultyBonusEnabled: data.difficultyBonusEnabled,
         audioDistortionEnabled: data.audioDistortionEnabled,
         mashupEnabled: data.mashupEnabled,
+        eliminationEnabled: data.eliminationEnabled,
       },
       clientId,
     );
@@ -407,6 +410,7 @@ export class GameGateway
       difficultyBonusEnabled: game.difficultyBonusEnabled,
       audioDistortionEnabled: game.audioDistortionEnabled,
       mashupEnabled: game.mashupEnabled,
+      eliminationEnabled: game.eliminationEnabled,
     };
   }
 
@@ -436,6 +440,9 @@ export class GameGateway
       difficultyBonusEnabled: game.difficultyBonusEnabled,
       audioDistortionEnabled: game.audioDistortionEnabled,
       mashupEnabled: game.mashupEnabled,
+      eliminationEnabled: game.eliminationEnabled,
+      eliminatedPlayers: Array.from(game.eliminatedPlayers),
+      eliminatedTeams: Array.from(game.eliminatedTeams),
       correctPlayers: Array.from(game.correctPlayersForCurrentRound),
       correctTeams: Array.from(game.correctTeamsForCurrentRound),
       bonusPlayers: Array.from(game.bonusPlayersForCurrentRound),

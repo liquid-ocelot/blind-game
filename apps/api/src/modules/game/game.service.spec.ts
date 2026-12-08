@@ -1132,4 +1132,138 @@ describe('GameService', () => {
       expect(game.mashupSlotCount()).toBe(1);
     });
   });
+
+  describe('elimination mode (battle royale)', () => {
+    it('allows master to enable elimination mode in room settings', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      expect(game.eliminationEnabled).toBe(false);
+
+      const updated = service.updateRoomSettings(
+        code,
+        { eliminationEnabled: true },
+        'master-1',
+      );
+      expect(updated).not.toBeNull();
+      expect(game.eliminationEnabled).toBe(true);
+    });
+
+    it('eliminates players who did not find the song in SOLO mode', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.eliminationEnabled = true;
+      game.players = [
+        { id: 'p1', name: 'Alice', score: 0 },
+        { id: 'p2', name: 'Bob', score: 0 },
+        { id: 'p3', name: 'Charlie', score: 0 },
+      ];
+      game.startRound();
+      game.recordCorrectAnswer('p1');
+      game.recordCorrectAnswer('p2');
+
+      const result = service.applyRoundElimination(game);
+
+      expect(result.eliminatedPlayers).toEqual(['p3']);
+      expect(game.isPlayerEliminated('p3')).toBe(true);
+      expect(game.players.find((p) => p.id === 'p3')?.eliminated).toBe(true);
+      expect(game.isPlayerEliminated('p1')).toBe(false);
+      expect(game.isPlayerEliminated('p2')).toBe(false);
+      expect(game.isEliminationFinished()).toBe(false);
+    });
+
+    it('eliminates the last player to answer when all active players find the song', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.eliminationEnabled = true;
+      game.players = [
+        { id: 'p1', name: 'Alice', score: 0 },
+        { id: 'p2', name: 'Bob', score: 0 },
+      ];
+      game.startRound();
+      game.recordCorrectAnswer('p2');
+      game.recordCorrectAnswer('p1');
+
+      const result = service.applyRoundElimination(game);
+
+      expect(result.eliminatedPlayers).toEqual(['p1']);
+      expect(game.isPlayerEliminated('p1')).toBe(true);
+      expect(game.isPlayerEliminated('p2')).toBe(false);
+      expect(game.isEliminationFinished()).toBe(true);
+    });
+
+    it('eliminates nobody when no active player finds the song', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.eliminationEnabled = true;
+      game.players = [
+        { id: 'p1', name: 'Alice', score: 0 },
+        { id: 'p2', name: 'Bob', score: 0 },
+      ];
+      game.startRound();
+
+      const result = service.applyRoundElimination(game);
+
+      expect(result.eliminatedPlayers).toEqual([]);
+      expect(game.getActivePlayers()).toHaveLength(2);
+      expect(game.isEliminationFinished()).toBe(false);
+    });
+
+    it('prevents eliminated players from answering and ignores them for early round end', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.eliminationEnabled = true;
+      game.state = GameState.PLAYING;
+      game.currentRound = 1;
+      game.tracks = [
+        { id: '1', name: 'test.mp3', title: 'Thriller', url: '/test.mp3' },
+      ];
+      game.players = [
+        { id: 'p1', name: 'Alice', score: 0 },
+        { id: 'p2', name: 'Bob', score: 0 },
+      ];
+      game.eliminatePlayer('p2');
+      game.startRound();
+
+      const eliminatedClient = { id: 'p2', emit: jest.fn() } as unknown as Socket;
+      service.verifyAnswer(code, 'Thriller', eliminatedClient);
+      expect(eliminatedClient.emit).not.toHaveBeenCalled();
+      expect(game.hasPlayerAnsweredCorrectly('p2')).toBe(false);
+
+      const activeClient = { id: 'p1', emit: jest.fn() } as unknown as Socket;
+      service.verifyAnswer(code, 'Thriller', activeClient);
+      expect(activeClient.emit).toHaveBeenCalledWith(
+        ServerEvents.VALID_ANSWER,
+        expect.anything(),
+      );
+      expect(game.haveAllPlayersAnswered()).toBe(true);
+    });
+
+    it('eliminates teams and their members in TEAM mode and resets on resetGame', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.eliminationEnabled = true;
+      game.gameMode = GameMode.TEAM;
+      game.teams = DEFAULT_TEAMS.slice(0, 2).map((t) => ({ ...t, score: 0 }));
+      game.players = [
+        { id: 'p1', name: 'Alice', score: 0, teamId: 'team-red' },
+        { id: 'p2', name: 'Bob', score: 0, teamId: 'team-blue' },
+      ];
+      game.startRound();
+      game.recordCorrectAnswer('p1');
+      game.recordCorrectAnswer('p2');
+
+      const result = service.applyRoundElimination(game);
+
+      expect(result.eliminatedTeams).toEqual(['team-blue']);
+      expect(result.eliminatedPlayers).toEqual(['p2']);
+      expect(game.isTeamEliminated('team-blue')).toBe(true);
+      expect(game.isPlayerEliminated('p2')).toBe(true);
+      expect(game.isEliminationFinished()).toBe(true);
+
+      game.resetGame();
+      expect(game.eliminatedPlayers.size).toBe(0);
+      expect(game.eliminatedTeams.size).toBe(0);
+      expect(game.players.every((p) => !p.eliminated)).toBe(true);
+    });
+  });
 });

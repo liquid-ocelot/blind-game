@@ -23,6 +23,7 @@ export interface Player {
   score?: number;
   teamId?: string | null;
   isHost?: boolean;
+  eliminated?: boolean;
 }
 
 export interface GameStoreState {
@@ -37,6 +38,9 @@ export interface GameStoreState {
   difficultyBonusEnabled: boolean;
   audioDistortionEnabled: boolean;
   mashupEnabled: boolean;
+  eliminationEnabled: boolean;
+  eliminatedPlayers: string[];
+  eliminatedTeams: string[];
   songsRequired: number;
   mashupFoundByPlayer: FoundCountMap;
   mashupFoundByTeam: FoundCountMap;
@@ -66,6 +70,9 @@ export interface GameStoreState {
   setDifficultyBonusEnabled: (enabled: boolean) => void;
   setAudioDistortionEnabled: (enabled: boolean) => void;
   setMashupEnabled: (enabled: boolean) => void;
+  setEliminationEnabled: (enabled: boolean) => void;
+  setEliminatedPlayers: (eliminatedPlayers: string[]) => void;
+  setEliminatedTeams: (eliminatedTeams: string[]) => void;
   setMashupProgress: (progress: MashupProgress) => void;
   setCorrectPlayers: (correctPlayers: string[]) => void;
   setCorrectTeams: (correctTeams: string[]) => void;
@@ -92,6 +99,9 @@ const initialState = {
   difficultyBonusEnabled: false,
   audioDistortionEnabled: false,
   mashupEnabled: false,
+  eliminationEnabled: false,
+  eliminatedPlayers: [],
+  eliminatedTeams: [],
   songsRequired: 1,
   mashupFoundByPlayer: {},
   mashupFoundByTeam: {},
@@ -171,6 +181,12 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   setMashupEnabled: (mashupEnabled) => set({ mashupEnabled }),
 
+  setEliminationEnabled: (eliminationEnabled) => set({ eliminationEnabled }),
+
+  setEliminatedPlayers: (eliminatedPlayers) => set({ eliminatedPlayers }),
+
+  setEliminatedTeams: (eliminatedTeams) => set({ eliminatedTeams }),
+
   setMashupProgress: (progress) =>
     set((prev) => ({
       mashupFoundByPlayer: progress.mashupFoundByPlayer ?? prev.mashupFoundByPlayer,
@@ -240,6 +256,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
       difficultyBonusEnabled: data.difficultyBonusEnabled,
       audioDistortionEnabled: data.audioDistortionEnabled,
       mashupEnabled: data.mashupEnabled,
+      eliminationEnabled: data.eliminationEnabled,
+      eliminatedPlayers: data.eliminatedPlayers,
+      eliminatedTeams: data.eliminatedTeams,
       songsRequired: data.songsRequired,
       mashupFoundByPlayer: data.mashupFoundByPlayer,
       mashupFoundByTeam: data.mashupFoundByTeam,

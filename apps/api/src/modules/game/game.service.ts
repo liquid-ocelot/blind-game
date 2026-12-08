@@ -83,6 +83,7 @@ export class GameService {
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
+      eliminationEnabled?: boolean;
     },
     clientId: string,
   ) {
@@ -117,6 +118,9 @@ export class GameService {
     }
     if (typeof settings.mashupEnabled === 'boolean') {
       game.setMashupEnabled(settings.mashupEnabled);
+    }
+    if (typeof settings.eliminationEnabled === 'boolean') {
+      game.setEliminationEnabled(settings.eliminationEnabled);
     }
 
     return game;
@@ -263,6 +267,9 @@ export class GameService {
       bonusPlayers: Array.from(game.bonusPlayersForCurrentRound),
       bonusTeams: Array.from(game.bonusTeamsForCurrentRound),
       mashupEnabled: game.mashupEnabled,
+      eliminationEnabled: game.eliminationEnabled,
+      eliminatedPlayers: Array.from(game.eliminatedPlayers),
+      eliminatedTeams: Array.from(game.eliminatedTeams),
       songsRequired: game.mashupEnabled ? game.mashupSlotCount() : 1,
       mashupFoundByPlayer: game.mashupFoundCounts(),
       mashupFoundByTeam: game.mashupTeamFoundCounts(),
@@ -515,6 +522,94 @@ export class GameService {
     game.mashupTracks = secondary;
   }
 
+  /**
+   * Applique la règle d'élimination (battle royale) en fin de manche :
+   * - Si certains participants actifs n'ont pas trouvé (et au moins un a trouvé), ceux qui n'ont pas trouvé sont éliminés.
+   * - Si tous les participants actifs ont trouvé, le dernier à avoir trouvé est éliminé.
+   * - Si personne n'a trouvé (ou s'il ne reste déjà plus qu'un survivant), personne n'est éliminé.
+   */
+  applyRoundElimination(game: GameSession): {
+    eliminatedPlayers: string[];
+    eliminatedTeams: string[];
+  } {
+    if (!game.eliminationEnabled) {
+      return { eliminatedPlayers: [], eliminatedTeams: [] };
+    }
+
+    const newlyEliminatedPlayers: string[] = [];
+    const newlyEliminatedTeams: string[] = [];
+
+    if (game.gameMode === GameMode.TEAM) {
+      const activeTeamIds = game.getActiveTeamIds();
+      if (activeTeamIds.length <= 1) {
+        return { eliminatedPlayers: [], eliminatedTeams: [] };
+      }
+
+      const nonFinderTeams = activeTeamIds.filter(
+        (teamId) => !game.correctTeamsForCurrentRound.has(teamId),
+      );
+
+      let teamsToEliminate: string[] = [];
+      if (nonFinderTeams.length > 0 && nonFinderTeams.length < activeTeamIds.length) {
+        teamsToEliminate = nonFinderTeams;
+      } else if (nonFinderTeams.length === 0) {
+        const activeOrder = game.roundTeamAnswerOrder.filter((id) =>
+          activeTeamIds.includes(id),
+        );
+        const lastTeamId = activeOrder[activeOrder.length - 1];
+        if (lastTeamId) {
+          teamsToEliminate = [lastTeamId];
+        }
+      }
+
+      for (const teamId of teamsToEliminate) {
+        game.eliminateTeam(teamId);
+        newlyEliminatedTeams.push(teamId);
+        for (const player of game.players) {
+          if (player.teamId === teamId) {
+            newlyEliminatedPlayers.push(player.id);
+          }
+        }
+      }
+
+      return {
+        eliminatedPlayers: newlyEliminatedPlayers,
+        eliminatedTeams: newlyEliminatedTeams,
+      };
+    }
+
+    const activePlayers = game.getActivePlayers();
+    if (activePlayers.length <= 1) {
+      return { eliminatedPlayers: [], eliminatedTeams: [] };
+    }
+
+    const nonFinders = activePlayers.filter(
+      (p) => !game.correctPlayersForCurrentRound.has(p.id),
+    );
+
+    let playersToEliminate: string[] = [];
+    if (nonFinders.length > 0 && nonFinders.length < activePlayers.length) {
+      playersToEliminate = nonFinders.map((p) => p.id);
+    } else if (nonFinders.length === 0) {
+      const activeIds = new Set(activePlayers.map((p) => p.id));
+      const activeOrder = game.roundAnswerOrder.filter((id) => activeIds.has(id));
+      const lastPlayerId = activeOrder[activeOrder.length - 1];
+      if (lastPlayerId) {
+        playersToEliminate = [lastPlayerId];
+      }
+    }
+
+    for (const playerId of playersToEliminate) {
+      game.eliminatePlayer(playerId);
+      newlyEliminatedPlayers.push(playerId);
+    }
+
+    return {
+      eliminatedPlayers: newlyEliminatedPlayers,
+      eliminatedTeams: newlyEliminatedTeams,
+    };
+  }
+
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
@@ -574,6 +669,7 @@ export class GameService {
       difficultyBonusEnabled: game.difficultyBonusEnabled,
       audioDistortionEnabled: game.audioDistortionEnabled,
       mashupEnabled: game.mashupEnabled,
+      eliminationEnabled: game.eliminationEnabled,
     });
     this.prepareRound(game, 1);
 
@@ -621,6 +717,9 @@ export class GameService {
       // Durée du round pour deviner (fin anticipée si tous les joueurs ont trouvé)
       await game.waitForRoundEnd(30000);
 
+      // Élimination en fin de manche si le mode battle royale est actif
+      const roundElimination = this.applyRoundElimination(game);
+
       // Affichage des résultats du round
       game.state = GameState.RESULTS;
       this.server?.to(room).emit(ServerEvents.ROUND_ENDED, {
@@ -631,10 +730,17 @@ export class GameService {
         gameMode: game.gameMode,
         teams: game.getTeamScores(),
         artistBonusEnabled: game.artistBonusEnabled,
+        roundEliminatedPlayers: roundElimination.eliminatedPlayers,
+        roundEliminatedTeams: roundElimination.eliminatedTeams,
         ...this.roundProgress(game),
       });
 
       await this.sleep(7500);
+
+      // En mode élimination, la partie s'arrête dès qu'il ne reste qu'un survivant
+      if (game.isEliminationFinished()) {
+        break;
+      }
 
       // Compte à rebours intermédiaire avant la manche suivante
       if (round < totalRounds) {
@@ -654,6 +760,9 @@ export class GameService {
       players: game.players,
       gameMode: game.gameMode,
       teams: game.getTeamScores(),
+      eliminationEnabled: game.eliminationEnabled,
+      eliminatedPlayers: Array.from(game.eliminatedPlayers),
+      eliminatedTeams: Array.from(game.eliminatedTeams),
     });
   }
 }

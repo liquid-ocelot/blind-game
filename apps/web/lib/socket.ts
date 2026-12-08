@@ -47,6 +47,7 @@ export interface ServerToClientEvents {
     difficultyBonusEnabled?: boolean;
     audioDistortionEnabled?: boolean;
     mashupEnabled?: boolean;
+    eliminationEnabled?: boolean;
   }) => void;
   [ServerEvents.ROUND_PREPARE]: (data: RoundPreparePayload) => void;
   [ServerEvents.ROUND_STARTED]: (data: {
@@ -59,6 +60,9 @@ export interface ServerToClientEvents {
     mashupTrack?: SocketTrack | null;
     mashupStartTime?: number;
     mashupEnabled?: boolean;
+    eliminationEnabled?: boolean;
+    eliminatedPlayers?: string[];
+    eliminatedTeams?: string[];
     songsRequired?: number;
     mashupFoundByPlayer?: Record<string, number>;
     mashupFoundByTeam?: Record<string, number>;
@@ -82,6 +86,11 @@ export interface ServerToClientEvents {
     teams?: Team[];
     artistBonusEnabled?: boolean;
     mashupEnabled?: boolean;
+    eliminationEnabled?: boolean;
+    eliminatedPlayers?: string[];
+    eliminatedTeams?: string[];
+    roundEliminatedPlayers?: string[];
+    roundEliminatedTeams?: string[];
     correctPlayers?: string[];
     correctTeams?: string[];
     bonusPlayers?: string[];
@@ -141,6 +150,9 @@ export interface ServerToClientEvents {
     players: Player[];
     gameMode?: GameMode;
     teams?: Team[];
+    eliminationEnabled?: boolean;
+    eliminatedPlayers?: string[];
+    eliminatedTeams?: string[];
   }) => void;
   [ServerEvents.ROOM_SETTINGS_UPDATED]: (data: {
     totalRounds?: number;
@@ -150,6 +162,7 @@ export interface ServerToClientEvents {
     difficultyBonusEnabled?: boolean;
     audioDistortionEnabled?: boolean;
     mashupEnabled?: boolean;
+    eliminationEnabled?: boolean;
   }) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
 }
@@ -186,6 +199,7 @@ export interface ClientToServerEvents {
     difficultyBonusEnabled?: boolean;
     audioDistortionEnabled?: boolean;
     mashupEnabled?: boolean;
+    eliminationEnabled?: boolean;
   }) => void;
   [ClientEvents.SELECT_TEAM]: (data: {
     gameCode: string;

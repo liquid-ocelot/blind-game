@@ -78,6 +78,10 @@ export default function RoomPage() {
     setAudioDistortionEnabled,
     mashupEnabled,
     setMashupEnabled,
+    eliminationEnabled,
+    setEliminationEnabled,
+    setEliminatedPlayers,
+    setEliminatedTeams,
     correctPlayers,
     correctTeams,
     bonusPlayers,
@@ -636,6 +640,20 @@ export default function RoomPage() {
     }
   };
 
+  // Mode élimination (battle royale) (réservé au maître de jeu)
+  const handleEliminationChange = (enabled: boolean) => {
+    setEliminationEnabled(enabled);
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds,
+        gameMode,
+        teams,
+        eliminationEnabled: enabled,
+      });
+    }
+  };
+
   // Modification de la distorsion audio (réservé au maître de jeu)
   const handleAudioDistortionChange = (enabled: boolean) => {
     setAudioDistortionEnabled(enabled);
@@ -708,15 +726,21 @@ export default function RoomPage() {
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
+      eliminationEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
       clearCorrectAnswers();
+      setEliminatedPlayers([]);
+      setEliminatedTeams([]);
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
       }
       if (typeof data?.mashupEnabled === 'boolean') {
         setMashupEnabled(data.mashupEnabled);
+      }
+      if (typeof data?.eliminationEnabled === 'boolean') {
+        setEliminationEnabled(data.eliminationEnabled);
       }
       if (data?.code) setCode(data.code);
       if (data?.totalRounds) setTotalRounds(data.totalRounds);
@@ -855,9 +879,17 @@ export default function RoomPage() {
       correctTeams?: string[];
       bonusPlayers?: string[];
       bonusTeams?: string[];
+      eliminatedPlayers?: string[];
+      eliminatedTeams?: string[];
     }) {
       setState(GameState.RESULTS);
       clearCorrectAnswers();
+      if (data?.eliminatedPlayers) {
+        setEliminatedPlayers(data.eliminatedPlayers);
+      }
+      if (data?.eliminatedTeams) {
+        setEliminatedTeams(data.eliminatedTeams);
+      }
       // Le titre est révélé : on remet le morceau tel quel pour qu'il soit reconnaissable
       distortionRef.current?.reset();
       mashupDistortionRef.current?.reset();
@@ -948,12 +980,16 @@ export default function RoomPage() {
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
+      eliminationEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
       }
       if (typeof data?.mashupEnabled === 'boolean') {
         setMashupEnabled(data.mashupEnabled);
+      }
+      if (typeof data?.eliminationEnabled === 'boolean') {
+        setEliminationEnabled(data.eliminationEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -974,6 +1010,9 @@ export default function RoomPage() {
 
     function onSync(data: GameSyncPayload) {
       setMashupEnabled(data.mashupEnabled);
+      setEliminationEnabled(data.eliminationEnabled);
+      setEliminatedPlayers(data.eliminatedPlayers);
+      setEliminatedTeams(data.eliminatedTeams);
       setFinalResults(
         data.state === 'FINISHED'
           ? { players: data.players, gameMode: data.gameMode, teams: data.teams }
@@ -1596,6 +1635,11 @@ export default function RoomPage() {
                     🎛️ Mode Mashup
                   </span>
                 )}
+                {eliminationEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 dark:bg-rose-950/40 rounded-lg border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 shadow-sm">
+                    💀 Mode Élimination
+                  </span>
+                )}
                 <span className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400 px-3 py-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700 shadow-sm">
                   {totalRounds || 5} manches
                 </span>
@@ -1676,6 +1720,47 @@ export default function RoomPage() {
                   }`}
                 >
                   {mashupEnabled ? '✓ Activé' : '✕ Désactivé'}
+                </span>
+              )}
+            </div>
+
+            {/* Mode Élimination (Battle Royale) */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
+              <div>
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
+                  Mode Élimination (Battle Royale) :
+                </span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  À chaque manche, le dernier à trouver (ou ceux qui ne trouvent pas) est éliminé jusqu&apos;au dernier survivant.
+                </p>
+              </div>
+              {isMasterUser ? (
+                <button
+                  type="button"
+                  onClick={() => handleEliminationChange(!eliminationEnabled)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 ${
+                    eliminationEnabled ? 'bg-rose-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                  role="switch"
+                  aria-checked={eliminationEnabled}
+                  aria-label="Mode élimination"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      eliminationEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    eliminationEnabled
+                      ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {eliminationEnabled ? '✓ Activé' : '✕ Désactivé'}
                 </span>
               )}
             </div>

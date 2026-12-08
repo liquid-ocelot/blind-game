@@ -49,6 +49,12 @@ export default function PlayPage() {
     setAudioDistortionEnabled,
     mashupEnabled,
     setMashupEnabled,
+    eliminationEnabled,
+    setEliminationEnabled,
+    eliminatedPlayers,
+    setEliminatedPlayers,
+    eliminatedTeams,
+    setEliminatedTeams,
     songsRequired,
     mashupFoundByPlayer,
     mashupFoundByTeam,
@@ -241,14 +247,20 @@ export default function PlayPage() {
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
+      eliminationEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
+      setEliminatedPlayers([]);
+      setEliminatedTeams([]);
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
       }
       if (typeof data?.mashupEnabled === 'boolean') {
         setMashupEnabled(data.mashupEnabled);
+      }
+      if (typeof data?.eliminationEnabled === 'boolean') {
+        setEliminationEnabled(data.eliminationEnabled);
       }
       setHasAnsweredCorrectly(false);
       setHasBonusAnswered(false);
@@ -339,10 +351,18 @@ export default function PlayPage() {
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
+      eliminatedPlayers?: string[];
+      eliminatedTeams?: string[];
     }) {
       setState(GameState.RESULTS);
       setHasAnsweredCorrectly(false);
       setHasBonusAnswered(false);
+      if (data?.eliminatedPlayers) {
+        setEliminatedPlayers(data.eliminatedPlayers);
+      }
+      if (data?.eliminatedTeams) {
+        setEliminatedTeams(data.eliminatedTeams);
+      }
       const titles: { title: string; author?: string }[] = [];
       if (data.track?.title) {
         titles.push({ title: data.track.title, author: data.track.author || data.track.artist });
@@ -538,12 +558,16 @@ export default function PlayPage() {
       difficultyBonusEnabled?: boolean;
       audioDistortionEnabled?: boolean;
       mashupEnabled?: boolean;
+      eliminationEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
       }
       if (typeof data?.mashupEnabled === 'boolean') {
         setMashupEnabled(data.mashupEnabled);
+      }
+      if (typeof data?.eliminationEnabled === 'boolean') {
+        setEliminationEnabled(data.eliminationEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -564,6 +588,9 @@ export default function PlayPage() {
 
     function onSync(data: GameSyncPayload) {
       setMashupEnabled(data.mashupEnabled);
+      setEliminationEnabled(data.eliminationEnabled);
+      setEliminatedPlayers(data.eliminatedPlayers);
+      setEliminatedTeams(data.eliminatedTeams);
       setMashupProgress({
         mashupFoundByPlayer: data.mashupFoundByPlayer,
         mashupFoundByTeam: data.mashupFoundByTeam,
@@ -773,10 +800,18 @@ export default function PlayPage() {
   // Options actives, affichées dans les résumés de configuration
   const activeOptions = [
     mashupEnabled ? 'Mashup (2 musiques)' : null,
+    eliminationEnabled ? 'Élimination (Battle Royale)' : null,
     artistBonusEnabled ? 'Bonus artiste' : null,
     difficultyBonusEnabled ? `Bonus difficulté (+${HARD_TRACK_BONUS_POINTS} pts)` : null,
     audioDistortionEnabled ? 'Audio distordu' : null,
   ].filter((label): label is string => label !== null);
+
+  const isCurrentPlayerEliminated =
+    eliminationEnabled &&
+    ((clientId ? eliminatedPlayers.includes(clientId) : false) ||
+      Boolean(currentPlayer?.eliminated) ||
+      (gameMode === GameMode.TEAM &&
+        Boolean(currentPlayer?.teamId && eliminatedTeams.includes(currentPlayer.teamId))));
   const finalPlayer = results.players.find(
     (p) => p.id === clientId || (playerName && p.name === playerName),
   );
@@ -956,7 +991,21 @@ export default function PlayPage() {
               )}
             </div>
 
-            {mashupEnabled ? (
+            {isCurrentPlayerEliminated ? (
+              <div className="flex flex-col items-center justify-center p-6 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-center gap-3">
+                <div className="w-14 h-14 rounded-full bg-rose-100 dark:bg-rose-900/50 flex items-center justify-center text-rose-600 dark:text-rose-400 text-3xl font-bold">
+                  💀
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-rose-800 dark:text-rose-300">
+                    {gameMode === GameMode.TEAM ? 'Votre équipe est éliminée !' : 'Vous êtes éliminé !'}
+                  </h3>
+                  <p className="text-sm text-rose-600 dark:text-rose-400 mt-1">
+                    Mode spectateur : suivez la fin de la partie jusqu&apos;au dernier survivant.
+                  </p>
+                </div>
+              </div>
+            ) : mashupEnabled ? (
               mashupSettled ? (
                 <div className="flex flex-col items-center justify-center p-6 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-xl text-center gap-3">
                   <div className="w-14 h-14 rounded-full bg-green-100 dark:bg-green-900/50 flex items-center justify-center text-green-600 dark:text-green-400 text-3xl font-bold">

@@ -75,6 +75,7 @@ export interface GameCreatedPayload {
   difficultyBonusEnabled: boolean;
   audioDistortionEnabled: boolean;
   mashupEnabled: boolean;
+  eliminationEnabled: boolean;
 }
 
 /** Nombre de morceaux (ou de bonus artiste) déjà validés, indexé par id. */
@@ -128,6 +129,9 @@ export interface GameSyncPayload {
   difficultyBonusEnabled: boolean;
   audioDistortionEnabled: boolean;
   mashupEnabled: boolean;
+  eliminationEnabled: boolean;
+  eliminatedPlayers: string[];
+  eliminatedTeams: string[];
   correctPlayers: string[];
   correctTeams: string[];
   bonusPlayers: string[];
