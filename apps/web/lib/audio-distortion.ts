@@ -15,7 +15,11 @@ export type DistortionEffect =
   | 'underwater'
   | 'saturated'
   | 'slow'
-  | 'fast';
+  | 'fast'
+  | 'reverse'
+  | 'radio'
+  | 'echo'
+  | 'bass-cut';
 
 export const DISTORTION_EFFECTS: readonly DistortionEffect[] = [
   'telephone',
@@ -23,6 +27,10 @@ export const DISTORTION_EFFECTS: readonly DistortionEffect[] = [
   'saturated',
   'slow',
   'fast',
+  'reverse',
+  'radio',
+  'echo',
+  'bass-cut',
 ];
 
 /** Vitesse de lecture (et donc hauteur) des effets "slow" et "fast". */
@@ -69,6 +77,9 @@ export class AudioDistortion {
   private volume = 1;
   private resumeListenersAttached = false;
   private current: DistortionEffect | null = null;
+  private reverseSource: AudioBufferSourceNode | null = null;
+  private reverseAbort: AbortController | null = null;
+  private reverseToken = 0;
 
   constructor(private readonly audio: HTMLAudioElement) {}
 
@@ -156,6 +167,68 @@ export class AudioDistortion {
       case 'fast':
         // Pas de filtre : seul le changement de vitesse deforme le morceau.
         break;
+      case 'radio': {
+        const bandpass = ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.value = 1600;
+        bandpass.Q.value = 2.5;
+        const highpass = ctx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.value = 700;
+        const shaper = ctx.createWaveShaper();
+        shaper.curve = makeSaturationCurve(15);
+        const level = ctx.createGain();
+        level.gain.value = 0.3;
+        nodes.push(bandpass, highpass, shaper, level);
+        break;
+      }
+      case 'bass-cut': {
+        const hp1 = ctx.createBiquadFilter();
+        hp1.type = 'highpass';
+        hp1.frequency.value = 1200;
+        const hp2 = ctx.createBiquadFilter();
+        hp2.type = 'highpass';
+        hp2.frequency.value = 1200;
+        const level = ctx.createGain();
+        level.gain.value = 1.4;
+        nodes.push(hp1, hp2, level);
+        break;
+      }
+      case 'echo': {
+        const dry = ctx.createGain();
+        dry.gain.value = 0.7;
+        const delay = ctx.createDelay(1.0);
+        delay.delayTime.value = 0.28;
+        const wetFilter = ctx.createBiquadFilter();
+        wetFilter.type = 'lowpass';
+        wetFilter.frequency.value = 2200;
+        const feedback = ctx.createGain();
+        feedback.gain.value = 0.52;
+        const wet = ctx.createGain();
+        wet.gain.value = 0.6;
+
+        this.source.connect(dry);
+        dry.connect(this.masterGain);
+
+        this.source.connect(delay);
+        delay.connect(wetFilter);
+        wetFilter.connect(wet);
+        wet.connect(this.masterGain);
+        wetFilter.connect(feedback);
+        feedback.connect(delay);
+
+        this.chain = [dry, delay, wetFilter, feedback, wet];
+        this.current = effect;
+        return true;
+      }
+      case 'reverse': {
+        // L'element <audio> continue de tourner en silence (source deconnectee)
+        // pendant qu'un AudioBufferSourceNode joue le morceau a l'envers.
+        this.current = effect;
+        const token = ++this.reverseToken;
+        void this.startReverse(token);
+        return true;
+      }
     }
 
     // source -> noeuds de l'effet -> gain general
@@ -208,6 +281,7 @@ export class AudioDistortion {
   }
 
   private clearChain(): void {
+    this.stopReverse();
     if (!this.source) return;
     try {
       this.source.disconnect();
@@ -222,6 +296,70 @@ export class AudioDistortion {
       }
     }
     this.chain = [];
+  }
+
+  private stopReverse(): void {
+    this.reverseToken++;
+    if (this.reverseAbort) {
+      this.reverseAbort.abort();
+      this.reverseAbort = null;
+    }
+    if (this.reverseSource) {
+      try {
+        this.reverseSource.stop();
+        this.reverseSource.disconnect();
+      } catch {
+        // deja arrete
+      }
+      this.reverseSource = null;
+    }
+  }
+
+  private async startReverse(token: number): Promise<void> {
+    // Preferer `audio.src` : `currentSrc` garde l'URL du morceau precedent
+    // tant que le navigateur n'a pas fini de charger la nouvelle source.
+    const src = this.audio.src || this.audio.currentSrc;
+    if (!src || !this.ctx || !this.masterGain) return;
+
+    const abort = new AbortController();
+    this.reverseAbort = abort;
+
+    try {
+      const response = await fetch(src, { signal: abort.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const arrayBuffer = await response.arrayBuffer();
+      if (token !== this.reverseToken || !this.ctx || !this.masterGain) return;
+
+      const audioBuffer = await this.ctx.decodeAudioData(arrayBuffer);
+      if (token !== this.reverseToken || !this.ctx || !this.masterGain) return;
+
+      for (let c = 0; c < audioBuffer.numberOfChannels; c++) {
+        audioBuffer.getChannelData(c).reverse();
+      }
+
+      const startTime = Number.isFinite(this.audio.currentTime) ? this.audio.currentTime : 0;
+      const excerptWindow = 30;
+      const reverseOffset = Math.max(0, audioBuffer.duration - startTime - excerptWindow);
+
+      const bufferSource = this.ctx.createBufferSource();
+      bufferSource.buffer = audioBuffer;
+      bufferSource.loop = true;
+      bufferSource.connect(this.masterGain);
+      bufferSource.start(0, reverseOffset);
+
+      this.reverseSource = bufferSource;
+    } catch (error) {
+      if (abort.signal.aborted || token !== this.reverseToken) return;
+      console.warn("Lecture a l'envers indisponible, retour au son normal :", error);
+      // Repli sur le son normal pour ne pas laisser la manche muette.
+      if (this.source && this.masterGain) {
+        this.source.connect(this.masterGain);
+      }
+    } finally {
+      if (this.reverseAbort === abort) {
+        this.reverseAbort = null;
+      }
+    }
   }
 
   /** Cree le graphe une seule fois (un element ne peut avoir qu'une source). */
