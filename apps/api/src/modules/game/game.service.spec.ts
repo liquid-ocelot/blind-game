@@ -1378,4 +1378,19 @@ describe('GameService', () => {
       expect(game.haveAllPlayersAnswered()).toBe(true);
     });
   });
+
+  describe('short clip mode (extraits courts)', () => {
+    it('sets 5s round duration and 20 rounds when enabled', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      expect(game.getRoundDurationSec()).toBe(30);
+      expect(game.totalRounds).toBe(5);
+
+      service.updateRoomSettings(code, { shortClipEnabled: true }, 'master-1');
+
+      expect(game.shortClipEnabled).toBe(true);
+      expect(game.getRoundDurationSec()).toBe(5);
+      expect(game.totalRounds).toBe(20);
+    });
+  });
 });

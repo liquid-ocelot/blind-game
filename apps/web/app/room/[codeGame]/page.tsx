@@ -84,6 +84,8 @@ export default function RoomPage() {
     setYearModeEnabled,
     timelineEnabled,
     setTimelineEnabled,
+    shortClipEnabled,
+    setShortClipEnabled,
     setEliminatedPlayers,
     setEliminatedTeams,
     correctPlayers,
@@ -692,6 +694,24 @@ export default function RoomPage() {
     }
   };
 
+  // Mode Extraits courts : 5s, 20 manches (réservé au maître de jeu)
+  const handleShortClipChange = (enabled: boolean) => {
+    setShortClipEnabled(enabled);
+    const nextRounds = enabled ? 20 : totalRounds;
+    if (enabled) {
+      setTotalRounds(20);
+    }
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds: nextRounds,
+        gameMode,
+        teams,
+        shortClipEnabled: enabled,
+      });
+    }
+  };
+
   // Modification de la distorsion audio (réservé au maître de jeu)
   const handleAudioDistortionChange = (enabled: boolean) => {
     setAudioDistortionEnabled(enabled);
@@ -767,6 +787,7 @@ export default function RoomPage() {
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      shortClipEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
@@ -787,6 +808,9 @@ export default function RoomPage() {
       }
       if (typeof data?.timelineEnabled === 'boolean') {
         setTimelineEnabled(data.timelineEnabled);
+      }
+      if (typeof data?.shortClipEnabled === 'boolean') {
+        setShortClipEnabled(data.shortClipEnabled);
       }
       if (data?.code) setCode(data.code);
       if (data?.totalRounds) setTotalRounds(data.totalRounds);
@@ -1029,6 +1053,7 @@ export default function RoomPage() {
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      shortClipEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
@@ -1044,6 +1069,9 @@ export default function RoomPage() {
       }
       if (typeof data?.timelineEnabled === 'boolean') {
         setTimelineEnabled(data.timelineEnabled);
+      }
+      if (typeof data?.shortClipEnabled === 'boolean') {
+        setShortClipEnabled(data.shortClipEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -1067,6 +1095,7 @@ export default function RoomPage() {
       setEliminationEnabled(data.eliminationEnabled);
       setYearModeEnabled(data.yearModeEnabled);
       setTimelineEnabled(data.timelineEnabled);
+      setShortClipEnabled(data.shortClipEnabled);
       setEliminatedPlayers(data.eliminatedPlayers);
       setEliminatedTeams(data.eliminatedTeams);
       setFinalResults(
@@ -1706,6 +1735,11 @@ export default function RoomPage() {
                     ⏳ Mode Chronologie
                   </span>
                 )}
+                {shortClipEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-orange-50 dark:bg-orange-950/40 rounded-lg border border-orange-200 dark:border-orange-800 text-xs font-bold text-orange-700 dark:text-orange-300 shadow-sm">
+                    ⚡ Extraits courts (5s)
+                  </span>
+                )}
                 <span className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400 px-3 py-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700 shadow-sm">
                   {totalRounds || 5} manches
                 </span>
@@ -1909,6 +1943,47 @@ export default function RoomPage() {
                   }`}
                 >
                   {timelineEnabled ? '✓ Activé' : '✕ Désactivé'}
+                </span>
+              )}
+            </div>
+
+            {/* Mode Extraits courts */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
+              <div>
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
+                  Extraits courts (5s · 20 manches) :
+                </span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Mode très rapide : des extraits de 5 secondes enchaînés sur 20 manches.
+                </p>
+              </div>
+              {isMasterUser ? (
+                <button
+                  type="button"
+                  onClick={() => handleShortClipChange(!shortClipEnabled)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 ${
+                    shortClipEnabled ? 'bg-orange-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                  role="switch"
+                  aria-checked={shortClipEnabled}
+                  aria-label="Mode extraits courts"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      shortClipEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    shortClipEnabled
+                      ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {shortClipEnabled ? '✓ Activé' : '✕ Désactivé'}
                 </span>
               )}
             </div>

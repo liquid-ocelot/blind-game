@@ -26,6 +26,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
     setEliminationEnabled,
     setYearModeEnabled,
     setTimelineEnabled,
+    setShortClipEnabled,
     resetGame,
   } = useGameStore();
 
@@ -51,6 +52,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
       setEliminationEnabled(data.eliminationEnabled);
       setYearModeEnabled(data.yearModeEnabled);
       setTimelineEnabled(data.timelineEnabled);
+      setShortClipEnabled(data.shortClipEnabled);
       setMasterId(clientId);
       router.push(`/room/${data.code}`);
     };
@@ -60,7 +62,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
     return () => {
       socket.off(ServerEvents.GAME_CREATED, onCreated);
     };
-  }, [socket, router, clientId, setCode, setTotalRounds, setGameMode, setTeams, setArtistBonusEnabled, setDifficultyBonusEnabled, setAudioDistortionEnabled, setMashupEnabled, setEliminationEnabled, setYearModeEnabled, setTimelineEnabled, setMasterId, resetGame, clearError]);
+  }, [socket, router, clientId, setCode, setTotalRounds, setGameMode, setTeams, setArtistBonusEnabled, setDifficultyBonusEnabled, setAudioDistortionEnabled, setMashupEnabled, setEliminationEnabled, setYearModeEnabled, setTimelineEnabled, setShortClipEnabled, setMasterId, resetGame, clearError]);
 
   return (
     <>

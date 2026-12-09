@@ -233,6 +233,7 @@ export class GameGateway
       eliminationEnabled: game?.eliminationEnabled ?? false,
       yearModeEnabled: game?.yearModeEnabled ?? false,
       timelineEnabled: game?.timelineEnabled ?? false,
+      shortClipEnabled: game?.shortClipEnabled ?? false,
     });
     return { ok: true };
   }
@@ -252,6 +253,7 @@ export class GameGateway
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      shortClipEnabled?: boolean;
     },
     @ConnectedSocket() client: Socket,
   ): SocketAck {
@@ -281,6 +283,7 @@ export class GameGateway
         eliminationEnabled: data.eliminationEnabled,
         yearModeEnabled: data.yearModeEnabled,
         timelineEnabled: data.timelineEnabled,
+        shortClipEnabled: data.shortClipEnabled,
       },
       clientId,
     );
@@ -419,6 +422,7 @@ export class GameGateway
       eliminationEnabled: game.eliminationEnabled,
       yearModeEnabled: game.yearModeEnabled,
       timelineEnabled: game.timelineEnabled,
+      shortClipEnabled: game.shortClipEnabled,
     };
   }
 
@@ -451,6 +455,7 @@ export class GameGateway
       eliminationEnabled: game.eliminationEnabled,
       yearModeEnabled: game.yearModeEnabled,
       timelineEnabled: game.timelineEnabled,
+      shortClipEnabled: game.shortClipEnabled,
       timelineTracks: game.timelineEnabled
         ? game.getCurrentTimelineTracks().map((t) => {
             if (revealTrack) return t as SyncTrack;

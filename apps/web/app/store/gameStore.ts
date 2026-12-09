@@ -41,6 +41,7 @@ export interface GameStoreState {
   eliminationEnabled: boolean;
   yearModeEnabled: boolean;
   timelineEnabled: boolean;
+  shortClipEnabled: boolean;
   timelineTracks: { id?: string; title?: string; author?: string; artist?: string; year?: number }[];
   eliminatedPlayers: string[];
   eliminatedTeams: string[];
@@ -76,6 +77,7 @@ export interface GameStoreState {
   setEliminationEnabled: (enabled: boolean) => void;
   setYearModeEnabled: (enabled: boolean) => void;
   setTimelineEnabled: (enabled: boolean) => void;
+  setShortClipEnabled: (enabled: boolean) => void;
   setTimelineTracks: (tracks: { id?: string; title?: string; author?: string; artist?: string; year?: number }[]) => void;
   setEliminatedPlayers: (eliminatedPlayers: string[]) => void;
   setEliminatedTeams: (eliminatedTeams: string[]) => void;
@@ -108,6 +110,7 @@ const initialState = {
   eliminationEnabled: false,
   yearModeEnabled: false,
   timelineEnabled: false,
+  shortClipEnabled: false,
   timelineTracks: [],
   eliminatedPlayers: [],
   eliminatedTeams: [],
@@ -196,6 +199,8 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   setTimelineEnabled: (timelineEnabled) => set({ timelineEnabled }),
 
+  setShortClipEnabled: (shortClipEnabled) => set({ shortClipEnabled }),
+
   setTimelineTracks: (timelineTracks) => set({ timelineTracks }),
 
   setEliminatedPlayers: (eliminatedPlayers) => set({ eliminatedPlayers }),
@@ -274,6 +279,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
       eliminationEnabled: data.eliminationEnabled,
       yearModeEnabled: data.yearModeEnabled,
       timelineEnabled: data.timelineEnabled,
+      shortClipEnabled: data.shortClipEnabled,
       timelineTracks: data.timelineTracks ?? [],
       eliminatedPlayers: data.eliminatedPlayers,
       eliminatedTeams: data.eliminatedTeams,

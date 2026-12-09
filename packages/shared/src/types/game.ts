@@ -35,6 +35,8 @@ export interface RoomSettings {
   yearModeEnabled?: boolean;
   /** Mode Chronologie (en équipe) : classer plusieurs morceaux par ordre de sortie. */
   timelineEnabled?: boolean;
+  /** Mode Extraits courts : extraits rapides de 5 secondes, 20 manches. */
+  shortClipEnabled?: boolean;
 }
 
 /** Niveau de difficulte d'un morceau, defini a la 3e ligne de son fichier de metadonnees. */
@@ -90,6 +92,10 @@ export function calculateYearProximityPoints(
 }
 
 export const TIMELINE_TRACKS_PER_ROUND = 4;
+
+export const DEFAULT_ROUND_DURATION_SEC = 30;
+export const SHORT_CLIP_DURATION_SEC = 5;
+export const SHORT_CLIP_TOTAL_ROUNDS = 20;
 
 export const DEFAULT_TEAMS: Team[] = [
   { id: 'team-red', name: 'Équipe Rouge', color: '#EF4444' },

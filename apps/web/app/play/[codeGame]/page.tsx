@@ -55,6 +55,8 @@ export default function PlayPage() {
     setYearModeEnabled,
     timelineEnabled,
     setTimelineEnabled,
+    shortClipEnabled,
+    setShortClipEnabled,
     timelineTracks,
     setTimelineTracks,
     eliminatedPlayers,
@@ -257,6 +259,7 @@ export default function PlayPage() {
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      shortClipEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
@@ -278,6 +281,9 @@ export default function PlayPage() {
       }
       if (typeof data?.timelineEnabled === 'boolean') {
         setTimelineEnabled(data.timelineEnabled);
+      }
+      if (typeof data?.shortClipEnabled === 'boolean') {
+        setShortClipEnabled(data.shortClipEnabled);
       }
       setHasAnsweredCorrectly(false);
       setHasBonusAnswered(false);
@@ -346,6 +352,9 @@ export default function PlayPage() {
       }
       if (typeof data?.timelineEnabled === 'boolean') {
         setTimelineEnabled(data.timelineEnabled);
+      }
+      if (typeof data?.shortClipEnabled === 'boolean') {
+        setShortClipEnabled(data.shortClipEnabled);
       }
       if (Array.isArray(data?.timelineTracks)) {
         setTimelineTracks(data.timelineTracks);
@@ -594,6 +603,7 @@ export default function PlayPage() {
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      shortClipEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
@@ -609,6 +619,9 @@ export default function PlayPage() {
       }
       if (typeof data?.timelineEnabled === 'boolean') {
         setTimelineEnabled(data.timelineEnabled);
+      }
+      if (typeof data?.shortClipEnabled === 'boolean') {
+        setShortClipEnabled(data.shortClipEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -632,6 +645,7 @@ export default function PlayPage() {
       setEliminationEnabled(data.eliminationEnabled);
       setYearModeEnabled(data.yearModeEnabled);
       setTimelineEnabled(data.timelineEnabled);
+      setShortClipEnabled(data.shortClipEnabled);
       setTimelineTracks(data.timelineTracks ?? []);
       setTimelineOrder((data.timelineTracks ?? []).map((t) => t.id ?? '').filter(Boolean));
       setEliminatedPlayers(data.eliminatedPlayers);
@@ -848,6 +862,7 @@ export default function PlayPage() {
     eliminationEnabled ? 'Élimination (Battle Royale)' : null,
     yearModeEnabled ? 'Mode Année' : null,
     timelineEnabled ? 'Mode Chronologie' : null,
+    shortClipEnabled ? 'Extraits courts (5s)' : null,
     artistBonusEnabled ? 'Bonus artiste' : null,
     difficultyBonusEnabled ? `Bonus difficulté (+${HARD_TRACK_BONUS_POINTS} pts)` : null,
     audioDistortionEnabled ? 'Audio distordu' : null,

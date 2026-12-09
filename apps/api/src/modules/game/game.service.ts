@@ -89,6 +89,7 @@ export class GameService {
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      shortClipEnabled?: boolean;
     },
     clientId: string,
   ) {
@@ -132,6 +133,9 @@ export class GameService {
     }
     if (typeof settings.timelineEnabled === 'boolean') {
       game.setTimelineEnabled(settings.timelineEnabled);
+    }
+    if (typeof settings.shortClipEnabled === 'boolean') {
+      game.setShortClipEnabled(settings.shortClipEnabled);
     }
 
     return game;
@@ -457,7 +461,7 @@ export class GameService {
   ) {
     const player = game.players.find(p => p.id === playerId);
 
-    const roundTime = 30;
+    const roundTime = game.getRoundDurationSec();
     const elapsedTime = Math.max(
       1,
       Math.floor(Date.now() / 1000) - game.roundStartTime,
@@ -465,7 +469,9 @@ export class GameService {
 
     let calculatedScore: number;
 
-    if (elapsedTime <= 5) {
+    if (roundTime <= 5) {
+      calculatedScore = Math.max(50, Math.ceil(100 - 10 * (elapsedTime - 1)));
+    } else if (elapsedTime <= 5) {
       calculatedScore = 100;
     } else {
       calculatedScore = Math.ceil(100 - 50 * (elapsedTime / (roundTime - 5)));
@@ -865,6 +871,7 @@ export class GameService {
       eliminationEnabled: game.eliminationEnabled,
       yearModeEnabled: game.yearModeEnabled,
       timelineEnabled: game.timelineEnabled,
+      shortClipEnabled: game.shortClipEnabled,
     });
     this.prepareRound(game, 1);
 
@@ -890,14 +897,15 @@ export class GameService {
           calculateAudioStartTime(mashupTrack.duration, mashupTrack.startTimes)
         : undefined;
       game.pendingPrepare = null;
-      game.roundDurationSec = 30;
+      const roundDurationSec = game.getRoundDurationSec();
+      game.roundDurationSec = roundDurationSec;
       game.playbackStartSec = startTime;
       game.mashupPlaybackStartSec = mashupStartTime ?? 0;
 
       this.server?.to(room).emit(ServerEvents.ROUND_STARTED, {
         currentRound: game.currentRound,
         totalRounds,
-        duration: 30,
+        duration: roundDurationSec,
         track,
         musicUrl: track?.url,
         startTime,
@@ -913,7 +921,7 @@ export class GameService {
       });
 
       // Durée du round pour deviner (fin anticipée si tous les joueurs ont trouvé)
-      await game.waitForRoundEnd(30000);
+      await game.waitForRoundEnd(roundDurationSec * 1000);
 
       // Élimination en fin de manche si le mode battle royale est actif
       const roundElimination = this.applyRoundElimination(game);

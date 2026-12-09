@@ -51,6 +51,7 @@ export interface ServerToClientEvents {
     eliminationEnabled?: boolean;
     yearModeEnabled?: boolean;
     timelineEnabled?: boolean;
+    shortClipEnabled?: boolean;
   }) => void;
   [ServerEvents.ROUND_PREPARE]: (data: RoundPreparePayload) => void;
   [ServerEvents.ROUND_STARTED]: (data: {
@@ -174,6 +175,7 @@ export interface ServerToClientEvents {
     eliminationEnabled?: boolean;
     yearModeEnabled?: boolean;
     timelineEnabled?: boolean;
+    shortClipEnabled?: boolean;
   }) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
 }
@@ -213,6 +215,7 @@ export interface ClientToServerEvents {
     eliminationEnabled?: boolean;
     yearModeEnabled?: boolean;
     timelineEnabled?: boolean;
+    shortClipEnabled?: boolean;
   }) => void;
   [ClientEvents.SELECT_TEAM]: (data: {
     gameCode: string;

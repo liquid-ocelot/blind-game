@@ -1,7 +1,14 @@
 import { GameState } from "./game-state";
 import { Player } from "./player";
 import { MusicTrack } from "./music.service";
-import { GameMode, Team, DEFAULT_TEAMS } from "@blindtest/shared";
+import {
+  GameMode,
+  Team,
+  DEFAULT_TEAMS,
+  DEFAULT_ROUND_DURATION_SEC,
+  SHORT_CLIP_DURATION_SEC,
+  SHORT_CLIP_TOTAL_ROUNDS,
+} from "@blindtest/shared";
 import type { FoundCountMap, RoundPreparePayload } from "@blindtest/shared";
 
 export class GameSession {
@@ -24,6 +31,8 @@ export class GameSession {
   yearModeEnabled: boolean = false;
   /** Mode Chronologie (en équipe) : classer plusieurs morceaux par ordre de sortie. */
   timelineEnabled: boolean = false;
+  /** Mode Extraits courts : extraits de 5 secondes, 20 manches. */
+  shortClipEnabled: boolean = false;
   timelineTracksByRound: MusicTrack[][] = [];
   eliminatedPlayers: Set<string> = new Set();
   eliminatedTeams: Set<string> = new Set();
@@ -114,6 +123,18 @@ export class GameSession {
       this.yearModeEnabled = false;
     }
     return this.timelineEnabled;
+  }
+
+  setShortClipEnabled(enabled: boolean): boolean {
+    this.shortClipEnabled = Boolean(enabled);
+    if (this.shortClipEnabled) {
+      this.totalRounds = SHORT_CLIP_TOTAL_ROUNDS;
+    }
+    return this.shortClipEnabled;
+  }
+
+  getRoundDurationSec(): number {
+    return this.shortClipEnabled ? SHORT_CLIP_DURATION_SEC : DEFAULT_ROUND_DURATION_SEC;
   }
 
   getTimelineTracksForRound(round: number): MusicTrack[] {
