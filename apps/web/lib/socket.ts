@@ -53,6 +53,7 @@ export interface ServerToClientEvents {
     eliminationEnabled?: boolean;
     yearModeEnabled?: boolean;
     timelineEnabled?: boolean;
+    typoToleranceEnabled?: boolean;
   }) => void;
   [ServerEvents.ROUND_PREPARE]: (data: RoundPreparePayload) => void;
   [ServerEvents.ROUND_STARTED]: (data: {
@@ -176,6 +177,7 @@ export interface ServerToClientEvents {
     eliminationEnabled?: boolean;
     yearModeEnabled?: boolean;
     timelineEnabled?: boolean;
+    typoToleranceEnabled?: boolean;
   }) => void;
   [ServerEvents.REACTION_RECEIVED]: (data: ReactionReceivedPayload) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
@@ -216,6 +218,7 @@ export interface ClientToServerEvents {
     eliminationEnabled?: boolean;
     yearModeEnabled?: boolean;
     timelineEnabled?: boolean;
+    typoToleranceEnabled?: boolean;
   }) => void;
   [ClientEvents.SELECT_TEAM]: (data: {
     gameCode: string;

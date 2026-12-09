@@ -24,7 +24,7 @@ Un blind test musical à jouer entre amis, depuis son navigateur ou son téléph
    - Bonus artiste (si activé) : +50 points si la réponse contient le nom de l'artiste, une fois par joueur (ou par équipe).
    - Bonus difficulté (si activé) : +50 points quand le titre d'un morceau classé `hard` est trouvé (voir [Ajouter des musiques](#ajouter-des-musiques)).
    - Audio distordu (si activé) : le morceau est déformé pendant la manche pour le rendre plus difficile à reconnaître. L'effet est tiré au hasard à chaque manche (téléphone, sous l'eau, saturé, ralenti, accéléré, lecture à l'envers, filtre radio, écho ou coupure de basses) et le vrai son est rétabli quand les résultats s'affichent. La distorsion est appliquée dans le navigateur de l'hôte, qui doit donc rester sur la page du salon.
-   - La comparaison ignore la casse, les accents et les espaces en début ou fin de texte. Elle n'accepte pas les fautes de frappe.
+   - La comparaison ignore la casse, les accents et les espaces en début ou fin de texte. Par défaut, aucune faute de frappe n'est acceptée, mais l'option **Tolérance aux fautes** (activable dans le salon) permet d'accepter 1 faute de frappe par mot de plus de 4 lettres.
 4. **La manche se termine** dès que tous les joueurs ont trouvé, ou au bout de 30 secondes. Les résultats s'affichent, puis la manche suivante commence.
 5. **En fin de partie**, le podium s'affiche. L'hôte peut modifier la configuration et relancer une partie sans recréer le salon.
 

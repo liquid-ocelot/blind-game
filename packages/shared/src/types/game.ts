@@ -35,6 +35,8 @@ export interface RoomSettings {
   yearModeEnabled?: boolean;
   /** Mode Chronologie (en équipe) : classer plusieurs morceaux par ordre de sortie. */
   timelineEnabled?: boolean;
+  /** Tolérance aux fautes : accepte 1 faute de frappe sur les mots de plus de 4 lettres. */
+  typoToleranceEnabled?: boolean;
 }
 
 /** Niveau de difficulte d'un morceau, defini a la 3e ligne de son fichier de metadonnees. */

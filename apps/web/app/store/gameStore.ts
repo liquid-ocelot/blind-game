@@ -41,6 +41,7 @@ export interface GameStoreState {
   eliminationEnabled: boolean;
   yearModeEnabled: boolean;
   timelineEnabled: boolean;
+  typoToleranceEnabled: boolean;
   timelineTracks: { id?: string; title?: string; author?: string; artist?: string; year?: number }[];
   eliminatedPlayers: string[];
   eliminatedTeams: string[];
@@ -76,6 +77,7 @@ export interface GameStoreState {
   setEliminationEnabled: (enabled: boolean) => void;
   setYearModeEnabled: (enabled: boolean) => void;
   setTimelineEnabled: (enabled: boolean) => void;
+  setTypoToleranceEnabled: (enabled: boolean) => void;
   setTimelineTracks: (tracks: { id?: string; title?: string; author?: string; artist?: string; year?: number }[]) => void;
   setEliminatedPlayers: (eliminatedPlayers: string[]) => void;
   setEliminatedTeams: (eliminatedTeams: string[]) => void;
@@ -108,6 +110,7 @@ const initialState = {
   eliminationEnabled: false,
   yearModeEnabled: false,
   timelineEnabled: false,
+  typoToleranceEnabled: false,
   timelineTracks: [],
   eliminatedPlayers: [],
   eliminatedTeams: [],
@@ -195,6 +198,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setYearModeEnabled: (yearModeEnabled) => set({ yearModeEnabled }),
 
   setTimelineEnabled: (timelineEnabled) => set({ timelineEnabled }),
+  setTypoToleranceEnabled: (typoToleranceEnabled) => set({ typoToleranceEnabled }),
 
   setTimelineTracks: (timelineTracks) => set({ timelineTracks }),
 
@@ -274,6 +278,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
       eliminationEnabled: data.eliminationEnabled,
       yearModeEnabled: data.yearModeEnabled,
       timelineEnabled: data.timelineEnabled,
+      typoToleranceEnabled: data.typoToleranceEnabled,
       timelineTracks: data.timelineTracks ?? [],
       eliminatedPlayers: data.eliminatedPlayers,
       eliminatedTeams: data.eliminatedTeams,

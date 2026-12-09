@@ -24,6 +24,8 @@ export class GameSession {
   yearModeEnabled: boolean = false;
   /** Mode Chronologie (en équipe) : classer plusieurs morceaux par ordre de sortie. */
   timelineEnabled: boolean = false;
+  /** Tolérance aux fautes : accepte 1 faute de frappe sur les mots de plus de 4 lettres. */
+  typoToleranceEnabled: boolean = false;
   timelineTracksByRound: MusicTrack[][] = [];
   eliminatedPlayers: Set<string> = new Set();
   eliminatedTeams: Set<string> = new Set();
@@ -114,6 +116,11 @@ export class GameSession {
       this.yearModeEnabled = false;
     }
     return this.timelineEnabled;
+  }
+
+  setTypoToleranceEnabled(enabled: boolean): boolean {
+    this.typoToleranceEnabled = Boolean(enabled);
+    return this.typoToleranceEnabled;
   }
 
   getTimelineTracksForRound(round: number): MusicTrack[] {

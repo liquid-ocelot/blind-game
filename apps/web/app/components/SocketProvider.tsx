@@ -26,6 +26,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
     setEliminationEnabled,
     setYearModeEnabled,
     setTimelineEnabled,
+    setTypoToleranceEnabled,
     resetGame,
   } = useGameStore();
 
@@ -51,6 +52,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
       setEliminationEnabled(data.eliminationEnabled);
       setYearModeEnabled(data.yearModeEnabled);
       setTimelineEnabled(data.timelineEnabled);
+      setTypoToleranceEnabled(data.typoToleranceEnabled);
       setMasterId(clientId);
       router.push(`/room/${data.code}`);
     };

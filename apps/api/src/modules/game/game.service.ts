@@ -89,6 +89,7 @@ export class GameService {
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      typoToleranceEnabled?: boolean;
     },
     clientId: string,
   ) {
@@ -132,6 +133,9 @@ export class GameService {
     }
     if (typeof settings.timelineEnabled === 'boolean') {
       game.setTimelineEnabled(settings.timelineEnabled);
+    }
+    if (typeof settings.typoToleranceEnabled === 'boolean') {
+      game.setTypoToleranceEnabled(settings.typoToleranceEnabled);
     }
 
     return game;
@@ -200,10 +204,16 @@ export class GameService {
 
     // 1. Réponse principale (Titre, ou Auteur si le bonus n'est pas activé)
     if (game.canPlayerAnswer(playerId)) {
-      const isTitleMatch =
-        cleanTitle.length > 0 && cleanAnswer.includes(cleanTitle);
-      const isAuthorMatch =
-        cleanAuthor.length > 0 && cleanAnswer.includes(cleanAuthor);
+      const isTitleMatch = this.matchesTarget(
+        cleanAnswer,
+        cleanTitle,
+        game.typoToleranceEnabled,
+      );
+      const isAuthorMatch = this.matchesTarget(
+        cleanAnswer,
+        cleanAuthor,
+        game.typoToleranceEnabled,
+      );
 
       const isMainMatch = game.artistBonusEnabled
         ? isTitleMatch
@@ -217,8 +227,11 @@ export class GameService {
 
     // 2. Réponse bonus artiste (si activé et joueur/équipe éligible)
     if (game.canPlayerAnswerBonus(playerId)) {
-      const isBonusMatch =
-        cleanAuthor.length > 0 && cleanAnswer.includes(cleanAuthor);
+      const isBonusMatch = this.matchesTarget(
+        cleanAnswer,
+        cleanAuthor,
+        game.typoToleranceEnabled,
+      );
 
       if (isBonusMatch) {
         this.handleGoodBonusAnswer(client, game, playerId);
@@ -385,8 +398,16 @@ export class GameService {
       if (!game.canScoreMashupSlot(playerId, slot)) {
         continue;
       }
-      const titleMatch = this.isTitleMatch(tracks[slot], cleanAnswer);
-      const authorMatch = this.isAuthorMatch(tracks[slot], cleanAnswer);
+      const titleMatch = this.isTitleMatch(
+        tracks[slot],
+        cleanAnswer,
+        game.typoToleranceEnabled,
+      );
+      const authorMatch = this.isAuthorMatch(
+        tracks[slot],
+        cleanAnswer,
+        game.typoToleranceEnabled,
+      );
       const mainMatch = game.artistBonusEnabled ? titleMatch : titleMatch || authorMatch;
       if (mainMatch) {
         this.handleGoodAnswer(client, game, playerId, slot);
@@ -401,24 +422,108 @@ export class GameService {
       if (!game.canScoreMashupBonus(playerId, slot)) {
         continue;
       }
-      if (this.isAuthorMatch(tracks[slot], cleanAnswer)) {
+      if (this.isAuthorMatch(tracks[slot], cleanAnswer, game.typoToleranceEnabled)) {
         this.handleGoodBonusAnswer(client, game, playerId, slot);
       }
     }
   }
 
-  private isTitleMatch(track: MusicTrack, cleanAnswer: string): boolean {
+  private isTitleMatch(
+    track: MusicTrack,
+    cleanAnswer: string,
+    typoToleranceEnabled: boolean,
+  ): boolean {
     const title = this.normalizeString(track.title);
-    return title.length > 0 && cleanAnswer.includes(title);
+    return this.matchesTarget(cleanAnswer, title, typoToleranceEnabled);
   }
 
-  private isAuthorMatch(track: MusicTrack, cleanAnswer: string): boolean {
+  private isAuthorMatch(
+    track: MusicTrack,
+    cleanAnswer: string,
+    typoToleranceEnabled: boolean,
+  ): boolean {
     const author = track.author
       ? this.normalizeString(track.author)
       : track.artist
       ? this.normalizeString(track.artist)
       : '';
-    return author.length > 0 && cleanAnswer.includes(author);
+    return this.matchesTarget(cleanAnswer, author, typoToleranceEnabled);
+  }
+
+  /**
+   * Vérifie si la réponse normalisée correspond à la cible.
+   * Avec `typoToleranceEnabled`, une distance d'édition de 1 est tolérée
+   * sur chaque mot de plus de 4 lettres.
+   */
+  private matchesTarget(
+    cleanAnswer: string,
+    cleanTarget: string,
+    typoToleranceEnabled: boolean,
+  ): boolean {
+    if (!cleanTarget) {
+      return false;
+    }
+    if (cleanAnswer.includes(cleanTarget)) {
+      return true;
+    }
+    if (!typoToleranceEnabled) {
+      return false;
+    }
+
+    const targetWords = cleanTarget.split(/\s+/).filter(Boolean);
+    const answerWords = cleanAnswer.split(/\s+/).filter(Boolean);
+    if (targetWords.length === 0 || answerWords.length < targetWords.length) {
+      return false;
+    }
+
+    for (let i = 0; i <= answerWords.length - targetWords.length; i++) {
+      let windowMatches = true;
+      for (let j = 0; j < targetWords.length; j++) {
+        const expected = targetWords[j];
+        const actual = answerWords[i + j];
+        if (actual === expected) {
+          continue;
+        }
+        if (expected.length > 4 && this.levenshteinDistance(actual, expected) <= 1) {
+          continue;
+        }
+        windowMatches = false;
+        break;
+      }
+      if (windowMatches) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private levenshteinDistance(a: string, b: string): number {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 1) return Math.abs(a.length - b.length);
+
+    const prev = new Array<number>(b.length + 1);
+    const curr = new Array<number>(b.length + 1);
+    for (let j = 0; j <= b.length; j++) {
+      prev[j] = j;
+    }
+
+    for (let i = 1; i <= a.length; i++) {
+      curr[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        curr[j] = Math.min(
+          prev[j] + 1,
+          curr[j - 1] + 1,
+          prev[j - 1] + cost,
+        );
+      }
+      for (let j = 0; j <= b.length; j++) {
+        prev[j] = curr[j];
+      }
+    }
+
+    return prev[b.length];
   }
 
   private roundProgress(game: GameSession) {
@@ -865,6 +970,7 @@ export class GameService {
       eliminationEnabled: game.eliminationEnabled,
       yearModeEnabled: game.yearModeEnabled,
       timelineEnabled: game.timelineEnabled,
+      typoToleranceEnabled: game.typoToleranceEnabled,
     });
     this.prepareRound(game, 1);
 

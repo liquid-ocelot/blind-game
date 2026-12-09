@@ -82,6 +82,7 @@ export interface GameCreatedPayload {
   eliminationEnabled: boolean;
   yearModeEnabled: boolean;
   timelineEnabled: boolean;
+  typoToleranceEnabled: boolean;
 }
 
 /** Nombre de morceaux (ou de bonus artiste) déjà validés, indexé par id. */
@@ -153,6 +154,7 @@ export interface GameSyncPayload {
   eliminationEnabled: boolean;
   yearModeEnabled: boolean;
   timelineEnabled: boolean;
+  typoToleranceEnabled: boolean;
   timelineTracks?: SyncTrack[];
   eliminatedPlayers: string[];
   eliminatedTeams: string[];

@@ -1378,4 +1378,93 @@ describe('GameService', () => {
       expect(game.haveAllPlayersAnswered()).toBe(true);
     });
   });
+
+  describe('typo tolerance (optional)', () => {
+    function setupPlayingGame(
+      title: string,
+      author: string,
+      typoToleranceEnabled: boolean,
+      artistBonusEnabled = false,
+    ) {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      service.updateRoomSettings(
+        code,
+        { typoToleranceEnabled, artistBonusEnabled },
+        'master-1',
+      );
+      game.state = GameState.PLAYING;
+      game.currentRound = 1;
+      game.players = [{ id: 'p1', name: 'Alice', score: 0 }];
+      game.tracks = [
+        { id: 't1', filename: 'track.mp3', title, author, url: '/track.mp3' },
+      ];
+      game.startRound();
+      const client = { id: 'p1', emit: jest.fn() } as unknown as Socket;
+      return { code, game, client };
+    }
+
+    it('rejects a 1-letter typo when typoToleranceEnabled is false', () => {
+      const { code, game, client } = setupPlayingGame(
+        'Bohemian Rhapsody',
+        'Queen',
+        false,
+      );
+
+      service.verifyAnswer(code, 'Bohemien Rhapsody', client);
+
+      expect(game.players[0].score).toBe(0);
+    });
+
+    it('accepts a 1-letter typo on words longer than 4 letters when enabled', () => {
+      const { code, game, client } = setupPlayingGame(
+        'Bohemian Rhapsody',
+        'Queen',
+        true,
+      );
+
+      service.verifyAnswer(code, 'Bohemien Rhapsodi', client);
+
+      expect(game.players[0].score).toBeGreaterThan(0);
+    });
+
+    it('rejects 2 typos on a single word even when enabled', () => {
+      const { code, game, client } = setupPlayingGame(
+        'Thriller',
+        'Michael Jackson',
+        true,
+      );
+
+      service.verifyAnswer(code, 'Thryllar', client);
+
+      expect(game.players[0].score).toBe(0);
+    });
+
+    it('rejects typos on words with 4 letters or fewer even when enabled', () => {
+      const { code, game, client } = setupPlayingGame(
+        'Star Wars',
+        'John Williams',
+        true,
+      );
+
+      service.verifyAnswer(code, 'Stat Wars', client);
+
+      expect(game.players[0].score).toBe(0);
+    });
+
+    it('accepts 1-letter typo on artist bonus when enabled', () => {
+      const { code, game, client } = setupPlayingGame(
+        'Bohemian Rhapsody',
+        'Queen',
+        true,
+        true,
+      );
+
+      service.verifyAnswer(code, 'Bohemien Rhapsody', client);
+      const scoreAfterTitle = game.players[0].score!;
+      service.verifyAnswer(code, 'Quenn', client);
+
+      expect(game.players[0].score).toBeGreaterThan(scoreAfterTitle);
+    });
+  });
 });

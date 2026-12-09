@@ -85,6 +85,8 @@ export default function RoomPage() {
     setYearModeEnabled,
     timelineEnabled,
     setTimelineEnabled,
+    typoToleranceEnabled,
+    setTypoToleranceEnabled,
     setEliminatedPlayers,
     setEliminatedTeams,
     correctPlayers,
@@ -631,6 +633,19 @@ export default function RoomPage() {
     }
   };
 
+  const handleTypoToleranceChange = (enabled: boolean) => {
+    setTypoToleranceEnabled(enabled);
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds,
+        gameMode,
+        teams,
+        typoToleranceEnabled: enabled,
+      });
+    }
+  };
+
   // Mode mashup : deux morceaux en même temps (réservé au maître de jeu)
   const handleMashupChange = (enabled: boolean) => {
     setMashupEnabled(enabled);
@@ -768,6 +783,7 @@ export default function RoomPage() {
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      typoToleranceEnabled?: boolean;
     }) {
       setState(GameState.COUNTDOWN);
       setFinalResults(null);
@@ -788,6 +804,9 @@ export default function RoomPage() {
       }
       if (typeof data?.timelineEnabled === 'boolean') {
         setTimelineEnabled(data.timelineEnabled);
+      }
+      if (typeof data?.typoToleranceEnabled === 'boolean') {
+        setTypoToleranceEnabled(data.typoToleranceEnabled);
       }
       if (data?.code) setCode(data.code);
       if (data?.totalRounds) setTotalRounds(data.totalRounds);
@@ -1030,6 +1049,7 @@ export default function RoomPage() {
       eliminationEnabled?: boolean;
       yearModeEnabled?: boolean;
       timelineEnabled?: boolean;
+      typoToleranceEnabled?: boolean;
     }) {
       if (typeof data?.audioDistortionEnabled === 'boolean') {
         setAudioDistortionEnabled(data.audioDistortionEnabled);
@@ -1045,6 +1065,9 @@ export default function RoomPage() {
       }
       if (typeof data?.timelineEnabled === 'boolean') {
         setTimelineEnabled(data.timelineEnabled);
+      }
+      if (typeof data?.typoToleranceEnabled === 'boolean') {
+        setTypoToleranceEnabled(data.typoToleranceEnabled);
       }
       if (data?.totalRounds) {
         setTotalRounds(data.totalRounds);
@@ -1992,6 +2015,47 @@ export default function RoomPage() {
                   }`}
                 >
                   {difficultyBonusEnabled ? '✓ Activé' : '✕ Désactivé'}
+                </span>
+              )}
+            </div>
+
+            {/* Option Tolérance aux fautes */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
+              <div>
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
+                  Tolérance aux fautes :
+                </span>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Accepte 1 faute de frappe par mot de plus de 4 lettres dans les réponses.
+                </p>
+              </div>
+              {isMasterUser ? (
+                <button
+                  type="button"
+                  onClick={() => handleTypoToleranceChange(!typoToleranceEnabled)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${
+                    typoToleranceEnabled ? 'bg-indigo-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                  role="switch"
+                  aria-checked={typoToleranceEnabled}
+                  aria-label="Tolérance aux fautes"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      typoToleranceEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                    typoToleranceEnabled
+                      ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
+                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  {typoToleranceEnabled ? '✓ Activé' : '✕ Désactivé'}
                 </span>
               )}
             </div>
