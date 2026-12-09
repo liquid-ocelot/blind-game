@@ -11,6 +11,8 @@ export const ClientEvents = {
   SELECT_TEAM: 'game:select-team',
   /** Le maitre a charge la piste annoncee par ROUND_PREPARE et peut la jouer. */
   AUDIO_READY: 'game:audio-ready',
+  /** Reaction emoji envoyee par un joueur pendant la manche. */
+  SEND_REACTION: 'game:reaction',
 } as const;
 
 export const ServerEvents = {
@@ -32,6 +34,8 @@ export const ServerEvents = {
   INVALID_ANSWER: 'game:invalid-answer',
   GAME_FINISHED: 'game:finished',
   ROOM_SETTINGS_UPDATED: 'room:settings-updated',
+  /** Reaction emoji diffusee sur l'ecran de l'hote. */
+  REACTION_RECEIVED: 'game:reaction',
   ERROR: 'game:error',
 } as const;
 
@@ -110,6 +114,20 @@ export interface RoundPreparePayload {
 export interface AudioReadyPayload {
   gameCode: string;
   round: number;
+}
+
+export interface SendReactionPayload {
+  gameCode: string;
+  emoji: string;
+}
+
+export interface ReactionReceivedPayload {
+  id: string;
+  playerId: string;
+  playerName: string;
+  teamColor?: string | null;
+  emoji: string;
+  timestamp: number;
 }
 
 export type SyncGameState =

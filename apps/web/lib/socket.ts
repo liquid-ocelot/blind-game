@@ -7,8 +7,10 @@ import {
   GameSyncPayload,
   JoinGamePayload,
   Player,
+  ReactionReceivedPayload,
   ResumeGamePayload,
   RoundPreparePayload,
+  SendReactionPayload,
   ServerEvents,
   SocketAck,
   Team,
@@ -175,6 +177,7 @@ export interface ServerToClientEvents {
     yearModeEnabled?: boolean;
     timelineEnabled?: boolean;
   }) => void;
+  [ServerEvents.REACTION_RECEIVED]: (data: ReactionReceivedPayload) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
 }
 
@@ -218,6 +221,10 @@ export interface ClientToServerEvents {
     gameCode: string;
     teamId: string | null;
   }) => void;
+  [ClientEvents.SEND_REACTION]: (
+    data: SendReactionPayload,
+    ack?: (response: SocketAck) => void,
+  ) => void;
 }
 
 export function getSocketUrl(): string {

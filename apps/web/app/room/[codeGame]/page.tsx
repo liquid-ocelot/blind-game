@@ -19,6 +19,7 @@ import { getApiUrl } from "@/lib/socket";
 import { waitUntilPlayable } from "@/lib/audio-preload";
 import { AudioDistortion, pickRandomEffect } from "@/lib/audio-distortion";
 import JoinQrCode from "@/app/components/JoinQrCode";
+import LiveReactionsOverlay from "@/app/components/LiveReactionsOverlay";
 
 /** Durée max d'une manche : 30 s de jeu + 7,5 s de résultats + 3 s de transition. */
 const APPROX_SECONDS_PER_ROUND = 40.5;
@@ -1166,6 +1167,7 @@ export default function RoomPage() {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-zinc-50 dark:bg-black font-sans p-4 sm:p-6">
+      {isMasterUser && <LiveReactionsOverlay />}
       <main className="flex flex-col w-full max-w-4xl gap-6 p-6 sm:p-8 bg-white dark:bg-zinc-900 rounded-2xl shadow-xl border border-zinc-200 dark:border-zinc-800">
         
         {/* Header Salon */}

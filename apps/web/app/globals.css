@@ -24,3 +24,30 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@keyframes reaction-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -28px) scale(1.1);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--sway, 12px)), -90px) scale(1);
+  }
+  70% {
+    opacity: 0.95;
+    transform: translate(calc(-50% - var(--sway, 12px)), -280px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -420px) scale(0.9);
+  }
+}
+
+.animate-reaction-float {
+  animation: reaction-float 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

@@ -4,13 +4,16 @@ import {
   GameMode,
   Team,
   Player,
+  LIVE_REACTION_EMOJIS,
 } from "@blindtest/shared";
 import type {
   AudioReadyPayload,
   GameErrorPayload,
   GameSyncPayload,
   JoinGamePayload,
+  ReactionReceivedPayload,
   ResumeGamePayload,
+  SendReactionPayload,
   SocketAck,
   SyncTrack,
 } from "@blindtest/shared";
@@ -35,6 +38,8 @@ import { GameSession } from "./game-session";
 import { masterRoom } from "./rooms";
 
 const DISCONNECT_GRACE_MS = 15_000;
+const REACTION_COOLDOWN_MS = 400;
+const ALLOWED_REACTION_EMOJIS = new Set<string>(LIVE_REACTION_EMOJIS);
 
 @WebSocketGateway({
   cors: {
@@ -48,6 +53,7 @@ export class GameGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   private readonly logger = new Logger(GameGateway.name);
+  private readonly lastReactionAt = new Map<string, number>();
 
   @WebSocketServer()
   server: Server;
@@ -377,6 +383,73 @@ export class GameGateway
     }
 
     this.gameService.verifyAnswer(code, data.answer, client);
+    return { ok: true };
+  }
+
+  @SubscribeMessage(ClientEvents.SEND_REACTION)
+  handleSendReaction(
+    @MessageBody() data: SendReactionPayload,
+    @ConnectedSocket() client: Socket,
+  ): SocketAck {
+    const clientId = resolveClientId(client);
+    const code = data?.gameCode?.trim().toUpperCase();
+    const emoji = data?.emoji?.trim();
+
+    if (!code || !emoji || !ALLOWED_REACTION_EMOJIS.has(emoji)) {
+      return this.fail(
+        client,
+        "INVALID_PAYLOAD",
+        "Réaction invalide.",
+        ClientEvents.SEND_REACTION,
+      );
+    }
+
+    const game = this.gameSessionManager.getGame(code);
+    if (!game) {
+      return this.fail(
+        client,
+        "GAME_NOT_FOUND",
+        "Ce salon n'existe plus.",
+        ClientEvents.SEND_REACTION,
+      );
+    }
+
+    const player = game.players.find((existing) => existing.id === clientId);
+    if (!player) {
+      return this.fail(
+        client,
+        "NOT_IN_GAME",
+        "Tu n'es pas dans ce salon.",
+        ClientEvents.SEND_REACTION,
+      );
+    }
+
+    if (game.state !== GameState.PLAYING && game.state !== GameState.RESULTS) {
+      return { ok: false };
+    }
+
+    const now = Date.now();
+    const previous = this.lastReactionAt.get(clientId) ?? 0;
+    if (now - previous < REACTION_COOLDOWN_MS) {
+      return { ok: false };
+    }
+    this.lastReactionAt.set(clientId, now);
+
+    const teamColor =
+      game.gameMode === GameMode.TEAM && player.teamId
+        ? (game.teams.find((t) => t.id === player.teamId)?.color ?? null)
+        : null;
+
+    const payload: ReactionReceivedPayload = {
+      id: `${clientId}-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      playerId: player.id,
+      playerName: player.name,
+      teamColor,
+      emoji,
+      timestamp: now,
+    };
+
+    this.server.to(masterRoom(code)).emit(ServerEvents.REACTION_RECEIVED, payload);
     return { ok: true };
   }
 

@@ -14,6 +14,7 @@ import {
   HARD_TRACK_BONUS_POINTS,
 } from '@blindtest/shared';
 import { clearSocketSession, loadSocketSession, saveSocketSession } from '@/lib/socket-session';
+import ReactionBar from '@/app/components/ReactionBar';
 import Link from 'next/link';
 
 export default function PlayPage() {
@@ -1460,6 +1461,8 @@ export default function PlayPage() {
                 )}
               </>
             )}
+
+            <ReactionBar gameCode={codeGame} />
           </div>
         )}
 
@@ -1594,6 +1597,8 @@ export default function PlayPage() {
                   })}
               </ul>
             </div>
+
+            <ReactionBar gameCode={codeGame} />
           </div>
         )}
 

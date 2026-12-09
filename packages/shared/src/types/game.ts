@@ -91,6 +91,20 @@ export function calculateYearProximityPoints(
 
 export const TIMELINE_TRACKS_PER_ROUND = 4;
 
+/** Emojis autorisés pour les réactions en direct pendant une manche. */
+export const LIVE_REACTION_EMOJIS = [
+  '🔥',
+  '😂',
+  '😱',
+  '👏',
+  '🎵',
+  '🤯',
+  '💃',
+  '❤️',
+] as const;
+
+export type LiveReactionEmoji = (typeof LIVE_REACTION_EMOJIS)[number];
+
 export const DEFAULT_TEAMS: Team[] = [
   { id: 'team-red', name: 'Équipe Rouge', color: '#EF4444' },
   { id: 'team-blue', name: 'Équipe Bleue', color: '#3B82F6' },
