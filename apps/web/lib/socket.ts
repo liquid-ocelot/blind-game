@@ -42,6 +42,7 @@ export interface ServerToClientEvents {
   [ServerEvents.GAME_STARTED]: (data: {
     code: string;
     totalRounds: number;
+    roundDurationSec?: number;
     tracks?: SocketTrack[];
     players?: Player[];
     gameMode?: GameMode;
@@ -168,6 +169,7 @@ export interface ServerToClientEvents {
   }) => void;
   [ServerEvents.ROOM_SETTINGS_UPDATED]: (data: {
     totalRounds?: number;
+    roundDurationSec?: number;
     gameMode?: GameMode;
     teams?: Team[];
     artistBonusEnabled?: boolean;
@@ -209,6 +211,7 @@ export interface ClientToServerEvents {
   [ClientEvents.UPDATE_SETTINGS]: (data: {
     gameCode: string;
     totalRounds?: number;
+    roundDurationSec?: number;
     gameMode?: GameMode;
     teams?: Team[];
     artistBonusEnabled?: boolean;

@@ -73,6 +73,7 @@ export interface ResumeGamePayload {
 export interface GameCreatedPayload {
   code: string;
   totalRounds: number;
+  roundDurationSec: number;
   gameMode: GameMode;
   teams: Team[];
   artistBonusEnabled: boolean;
@@ -145,6 +146,7 @@ export interface GameSyncPayload {
   players: Player[];
   currentRound: number;
   totalRounds: number;
+  roundDurationSec: number;
   gameMode: GameMode;
   teams: Team[];
   artistBonusEnabled: boolean;

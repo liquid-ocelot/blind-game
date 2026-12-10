@@ -32,6 +32,7 @@ export interface GameStoreState {
   players: Player[];
   currentRound: number;
   totalRounds: number;
+  roundDurationSec: number;
   gameMode: GameMode;
   teams: Team[];
   artistBonusEnabled: boolean;
@@ -68,6 +69,7 @@ export interface GameStoreState {
   updateScore: (playerId: string, score: number) => void;
   setCurrentRound: (round: number) => void;
   setTotalRounds: (total: number) => void;
+  setRoundDurationSec: (duration: number) => void;
   setGameMode: (gameMode: GameMode) => void;
   setTeams: (teams: Team[]) => void;
   setArtistBonusEnabled: (enabled: boolean) => void;
@@ -101,6 +103,7 @@ const initialState = {
   players: [],
   currentRound: 0,
   totalRounds: 5,
+  roundDurationSec: 30,
   gameMode: GameMode.SOLO,
   teams: DEFAULT_TEAMS.slice(0, 2),
   artistBonusEnabled: false,
@@ -180,6 +183,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setCurrentRound: (currentRound) => set({ currentRound }),
 
   setTotalRounds: (totalRounds) => set({ totalRounds }),
+  setRoundDurationSec: (roundDurationSec) => set({ roundDurationSec }),
 
   setGameMode: (gameMode) => set({ gameMode }),
 
@@ -269,6 +273,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
       players: data.players,
       currentRound: data.currentRound,
       totalRounds: data.totalRounds,
+      roundDurationSec: data.roundDurationSec ?? 30,
       gameMode: data.gameMode,
       teams: data.teams,
       artistBonusEnabled: data.artistBonusEnabled,

@@ -17,6 +17,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
     setMasterId,
     setCode,
     setTotalRounds,
+    setRoundDurationSec,
     setGameMode,
     setTeams,
     setArtistBonusEnabled,
@@ -43,6 +44,7 @@ export default function SocketProvider({ children }: SocketProviderProps) {
       resetGame();
       setCode(data.code);
       setTotalRounds(data.totalRounds);
+      setRoundDurationSec(data.roundDurationSec ?? 30);
       setGameMode(data.gameMode);
       setTeams(data.teams);
       setArtistBonusEnabled(data.artistBonusEnabled);

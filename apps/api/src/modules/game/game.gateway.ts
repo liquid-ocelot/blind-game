@@ -230,6 +230,7 @@ export class GameGateway
     client.emit(ServerEvents.GAME_CREATED, {
       code,
       totalRounds: game?.totalRounds ?? 5,
+      roundDurationSec: game?.roundDurationSec ?? 30,
       gameMode: game?.gameMode ?? GameMode.SOLO,
       teams: game?.teams ?? [],
       artistBonusEnabled: game?.artistBonusEnabled ?? false,
@@ -250,6 +251,7 @@ export class GameGateway
     data: {
       gameCode: string;
       totalRounds?: number;
+      roundDurationSec?: number;
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
@@ -280,6 +282,7 @@ export class GameGateway
       code!,
       {
         totalRounds: data.totalRounds,
+        roundDurationSec: data.roundDurationSec,
         gameMode: data.gameMode,
         teams: data.teams,
         artistBonusEnabled: data.artistBonusEnabled,
@@ -486,6 +489,7 @@ export class GameGateway
   private settingsOf(game: GameSession) {
     return {
       totalRounds: game.totalRounds,
+      roundDurationSec: game.roundDurationSec,
       gameMode: game.gameMode,
       teams: game.teams,
       artistBonusEnabled: game.artistBonusEnabled,
@@ -519,6 +523,7 @@ export class GameGateway
       players: game.players,
       currentRound: game.currentRound,
       totalRounds: game.totalRounds,
+      roundDurationSec: game.roundDurationSec,
       gameMode: game.gameMode,
       teams: game.getTeamScores(),
       artistBonusEnabled: game.artistBonusEnabled,

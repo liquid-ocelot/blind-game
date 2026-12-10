@@ -22,6 +22,7 @@ export interface Player {
 
 export interface RoomSettings {
   totalRounds: number;
+  roundDurationSec?: RoundDurationSec;
   gameMode: GameMode;
   teams?: Team[];
   artistBonusEnabled?: boolean;
@@ -92,6 +93,13 @@ export function calculateYearProximityPoints(
 }
 
 export const TIMELINE_TRACKS_PER_ROUND = 4;
+
+/** Durées de manche autorisées (en secondes). */
+export const ALLOWED_ROUND_DURATIONS = [10, 20, 30] as const;
+
+export type RoundDurationSec = (typeof ALLOWED_ROUND_DURATIONS)[number];
+
+export const DEFAULT_ROUND_DURATION_SEC: RoundDurationSec = 30;
 
 /** Emojis autorisés pour les réactions en direct pendant une manche. */
 export const LIVE_REACTION_EMOJIS = [

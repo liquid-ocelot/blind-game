@@ -1,7 +1,13 @@
 import { GameState } from "./game-state";
 import { Player } from "./player";
 import { MusicTrack } from "./music.service";
-import { GameMode, Team, DEFAULT_TEAMS } from "@blindtest/shared";
+import {
+  ALLOWED_ROUND_DURATIONS,
+  DEFAULT_ROUND_DURATION_SEC,
+  GameMode,
+  Team,
+  DEFAULT_TEAMS,
+} from "@blindtest/shared";
 import type { FoundCountMap, RoundPreparePayload } from "@blindtest/shared";
 
 export class GameSession {
@@ -35,7 +41,7 @@ export class GameSession {
   mashupTracks: MusicTrack[] = [];
   mashupPlaybackStartSec: number = 0;
   roundStartTime: number = 0;
-  roundDurationSec: number = 30;
+  roundDurationSec: number = DEFAULT_ROUND_DURATION_SEC;
   playbackStartSec: number = 0;
   /** Derniere manche dont le maitre a confirme avoir charge l'audio. */
   audioReadyRound: number = 0;
@@ -121,6 +127,13 @@ export class GameSession {
   setTypoToleranceEnabled(enabled: boolean): boolean {
     this.typoToleranceEnabled = Boolean(enabled);
     return this.typoToleranceEnabled;
+  }
+
+  setRoundDurationSec(duration: number): number {
+    if ((ALLOWED_ROUND_DURATIONS as readonly number[]).includes(duration)) {
+      this.roundDurationSec = duration;
+    }
+    return this.roundDurationSec;
   }
 
   getTimelineTracksForRound(round: number): MusicTrack[] {

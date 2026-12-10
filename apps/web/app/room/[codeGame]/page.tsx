@@ -5,6 +5,7 @@ import { useSocketStore } from "@/app/store/socketStore";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { GameState, Player, useGameStore } from "@/app/store/gameStore";
 import {
+  ALLOWED_ROUND_DURATIONS,
   ClientEvents,
   ServerEvents,
   GameMode,
@@ -21,14 +22,16 @@ import { AudioDistortion, pickRandomEffect } from "@/lib/audio-distortion";
 import JoinQrCode from "@/app/components/JoinQrCode";
 import LiveReactionsOverlay from "@/app/components/LiveReactionsOverlay";
 
-/** Durée max d'une manche : 30 s de jeu + 7,5 s de résultats + 3 s de transition. */
-const APPROX_SECONDS_PER_ROUND = 40.5;
+/** Temps hors jeu par manche : 7,5 s de résultats + 3 s de transition. */
+const OVERHEAD_SECONDS_PER_ROUND = 10.5;
 
 /** Délai max de préchargement d'une piste (le serveur patiente un peu plus longtemps). */
 const PREPARE_TIMEOUT_MS = 8000;
 
-function formatApproxDuration(rounds: number): string {
-  const totalSeconds = Math.round((rounds || 5) * APPROX_SECONDS_PER_ROUND);
+function formatApproxDuration(rounds: number, roundDurationSec = 30): string {
+  const totalSeconds = Math.round(
+    (rounds || 5) * (roundDurationSec + OVERHEAD_SECONDS_PER_ROUND),
+  );
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   if (minutes === 0) return `${seconds} s`;
@@ -67,6 +70,8 @@ export default function RoomPage() {
     setCurrentRound,
     totalRounds,
     setTotalRounds,
+    roundDurationSec,
+    setRoundDurationSec,
     gameMode,
     setGameMode,
     teams,
@@ -646,6 +651,19 @@ export default function RoomPage() {
     }
   };
 
+  const handleRoundDurationChange = (duration: number) => {
+    setRoundDurationSec(duration);
+    if (socket && isConnected && isMasterUser) {
+      socket.emit(ClientEvents.UPDATE_SETTINGS, {
+        gameCode: codeGame,
+        totalRounds,
+        roundDurationSec: duration,
+        gameMode,
+        teams,
+      });
+    }
+  };
+
   // Mode mashup : deux morceaux en même temps (réservé au maître de jeu)
   const handleMashupChange = (enabled: boolean) => {
     setMashupEnabled(enabled);
@@ -1040,6 +1058,7 @@ export default function RoomPage() {
 
     function onRoomSettingsUpdated(data: {
       totalRounds?: number;
+      roundDurationSec?: number;
       gameMode?: GameMode;
       teams?: Team[];
       artistBonusEnabled?: boolean;
@@ -2222,10 +2241,32 @@ export default function RoomPage() {
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Durée estimée :{' '}
                   <span className="font-semibold text-zinc-700 dark:text-zinc-200">
-                    environ {formatApproxDuration(totalRounds || 5)}
+                    environ {formatApproxDuration(totalRounds || 5, roundDurationSec)}
                   </span>
                   <span className="text-zinc-400"> · si chaque manche va jusqu&apos;au bout</span>
                 </p>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-700/60">
+                  <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider">
+                    Durée d&apos;une manche :
+                  </span>
+                  <div className="flex gap-1.5">
+                    {ALLOWED_ROUND_DURATIONS.map((duration) => (
+                      <button
+                        key={duration}
+                        type="button"
+                        onClick={() => handleRoundDurationChange(duration)}
+                        className={`px-3 py-1.5 text-xs rounded-md font-semibold transition-colors cursor-pointer ${
+                          roundDurationSec === duration
+                            ? 'bg-indigo-600 text-white shadow-sm'
+                            : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                        }`}
+                      >
+                        {duration} s
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
           </div>

@@ -1467,4 +1467,30 @@ describe('GameService', () => {
       expect(game.players[0].score).toBeGreaterThan(scoreAfterTitle);
     });
   });
+
+  describe('configurable round duration', () => {
+    it('defaults to 30 seconds and allows 10, 20, or 30 seconds', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+
+      expect(game.roundDurationSec).toBe(30);
+
+      service.updateRoomSettings(code, { roundDurationSec: 10 }, 'master-1');
+      expect(game.roundDurationSec).toBe(10);
+
+      service.updateRoomSettings(code, { roundDurationSec: 20 }, 'master-1');
+      expect(game.roundDurationSec).toBe(20);
+
+      service.updateRoomSettings(code, { roundDurationSec: 30 }, 'master-1');
+      expect(game.roundDurationSec).toBe(30);
+    });
+
+    it('ignores unsupported round durations', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+
+      service.updateRoomSettings(code, { roundDurationSec: 15 }, 'master-1');
+      expect(game.roundDurationSec).toBe(30);
+    });
+  });
 });
