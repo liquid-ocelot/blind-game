@@ -561,6 +561,7 @@ export class GameGateway
         playing && game.masterId === clientId && mashupTrack
           ? game.mashupPlaybackStartSec + elapsed
           : null,
+      hostStats: game.masterId === clientId ? game.buildHostStats() : undefined,
     };
   }
 

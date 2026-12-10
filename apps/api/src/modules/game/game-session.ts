@@ -8,7 +8,13 @@ import {
   Team,
   DEFAULT_TEAMS,
 } from "@blindtest/shared";
-import type { FoundCountMap, RoundPreparePayload } from "@blindtest/shared";
+import type {
+  FoundCountMap,
+  HostLiveStatsPayload,
+  PlayerLiveStats,
+  RoundPreparePayload,
+  TrackLiveStats,
+} from "@blindtest/shared";
 
 export class GameSession {
   code: string;
@@ -41,6 +47,7 @@ export class GameSession {
   mashupTracks: MusicTrack[] = [];
   mashupPlaybackStartSec: number = 0;
   roundStartTime: number = 0;
+  roundStartMs: number = 0;
   roundDurationSec: number = DEFAULT_ROUND_DURATION_SEC;
   playbackStartSec: number = 0;
   /** Derniere manche dont le maitre a confirme avoir charge l'audio. */
@@ -290,8 +297,24 @@ export class GameSession {
     });
   }
 
+  /** Temps de réponse (ms) par joueur pour les statistiques en direct de l'hôte. */
+  playerResponseTimesMs: Map<string, number[]> = new Map();
+  /** Statistiques de réussite par manche/morceau. */
+  roundTrackStats: Map<
+    number,
+    {
+      round: number;
+      trackTitle: string;
+      trackAuthor?: string;
+      foundPlayerIds: Set<string>;
+      eligiblePlayerCount: number;
+      responseTimesMs: number[];
+    }
+  > = new Map();
+
   startRound() {
     this.roundStartTime = Math.floor(Date.now() / 1000);
+    this.roundStartMs = Date.now();
     this.correctPlayersForCurrentRound.clear();
     this.correctTeamsForCurrentRound.clear();
     this.bonusPlayersForCurrentRound.clear();
@@ -301,9 +324,102 @@ export class GameSession {
     this.clearMashupProgress();
   }
 
+  initRoundTrackStats(round: number, trackTitle: string, trackAuthor?: string) {
+    this.roundTrackStats.set(round, {
+      round,
+      trackTitle,
+      trackAuthor,
+      foundPlayerIds: new Set(),
+      eligiblePlayerCount: this.getActivePlayers().length,
+      responseTimesMs: [],
+    });
+  }
+
+  recordAnswerStat(playerId: string, round: number, responseTimeMs: number) {
+    const clampedMs = Math.max(
+      100,
+      Math.min(responseTimeMs, this.roundDurationSec * 1000),
+    );
+    const times = this.playerResponseTimesMs.get(playerId) ?? [];
+    times.push(clampedMs);
+    this.playerResponseTimesMs.set(playerId, times);
+
+    const trackStat = this.roundTrackStats.get(round);
+    if (trackStat) {
+      trackStat.foundPlayerIds.add(playerId);
+      trackStat.responseTimesMs.push(clampedMs);
+    }
+  }
+
+  buildHostStats(): HostLiveStatsPayload {
+    const teamColorById = new Map(this.teams.map((t) => [t.id, t.color]));
+
+    const players: PlayerLiveStats[] = this.players
+      .map((player) => {
+        const times = this.playerResponseTimesMs.get(player.id) ?? [];
+        const avgMs =
+          times.length > 0
+            ? times.reduce((sum, value) => sum + value, 0) / times.length
+            : null;
+        const minMs = times.length > 0 ? Math.min(...times) : null;
+
+        return {
+          playerId: player.id,
+          playerName: player.name,
+          teamColor:
+            this.gameMode === GameMode.TEAM && player.teamId
+              ? (teamColorById.get(player.teamId) ?? null)
+              : null,
+          correctAnswers: times.length,
+          averageResponseTimeSec:
+            avgMs !== null ? Math.round((avgMs / 1000) * 10) / 10 : null,
+          fastestResponseTimeSec:
+            minMs !== null ? Math.round((minMs / 1000) * 10) / 10 : null,
+        };
+      })
+      .sort((a, b) => {
+        if (a.averageResponseTimeSec === null && b.averageResponseTimeSec === null) {
+          return a.playerName.localeCompare(b.playerName);
+        }
+        if (a.averageResponseTimeSec === null) return 1;
+        if (b.averageResponseTimeSec === null) return -1;
+        return a.averageResponseTimeSec - b.averageResponseTimeSec;
+      });
+
+    const tracks: TrackLiveStats[] = Array.from(this.roundTrackStats.values())
+      .sort((a, b) => a.round - b.round)
+      .map((entry) => {
+        const foundCount = entry.foundPlayerIds.size;
+        const total = Math.max(entry.eligiblePlayerCount, foundCount);
+        const successRate =
+          total > 0 ? Math.round((foundCount / total) * 100) : 0;
+        const avgMs =
+          entry.responseTimesMs.length > 0
+            ? entry.responseTimesMs.reduce((sum, value) => sum + value, 0) /
+              entry.responseTimesMs.length
+            : null;
+
+        return {
+          round: entry.round,
+          trackTitle: entry.trackTitle,
+          trackAuthor: entry.trackAuthor,
+          foundCount,
+          totalEligiblePlayers: total,
+          successRate,
+          averageResponseTimeSec:
+            avgMs !== null ? Math.round((avgMs / 1000) * 10) / 10 : null,
+        };
+      });
+
+    return { players, tracks };
+  }
+
   resetGame() {
     this.currentRound = 0;
     this.roundStartTime = 0;
+    this.roundStartMs = 0;
+    this.playerResponseTimesMs.clear();
+    this.roundTrackStats.clear();
     this.correctPlayersForCurrentRound.clear();
     this.correctTeamsForCurrentRound.clear();
     this.bonusPlayersForCurrentRound.clear();

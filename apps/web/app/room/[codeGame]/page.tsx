@@ -13,6 +13,7 @@ import {
   DEFAULT_TEAMS,
   GameSyncPayload,
   HARD_TRACK_BONUS_POINTS,
+  HostLiveStatsPayload,
   RoundPreparePayload,
   TrackDifficulty,
 } from "@blindtest/shared";
@@ -21,6 +22,7 @@ import { waitUntilPlayable } from "@/lib/audio-preload";
 import { AudioDistortion, pickRandomEffect } from "@/lib/audio-distortion";
 import JoinQrCode from "@/app/components/JoinQrCode";
 import LiveReactionsOverlay from "@/app/components/LiveReactionsOverlay";
+import HostLiveStatsPanel from "@/app/components/HostLiveStatsPanel";
 
 /** Temps hors jeu par manche : 7,5 s de résultats + 3 s de transition. */
 const OVERHEAD_SECONDS_PER_ROUND = 10.5;
@@ -134,6 +136,7 @@ export default function RoomPage() {
     gameMode: GameMode;
     teams: Team[];
   } | null>(null);
+  const [hostStats, setHostStats] = useState<HostLiveStatsPayload | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const distortionRef = useRef<AudioDistortion | null>(null);
@@ -1110,8 +1113,13 @@ export default function RoomPage() {
       setEliminationEnabled(data.eliminationEnabled);
       setYearModeEnabled(data.yearModeEnabled);
       setTimelineEnabled(data.timelineEnabled);
+      setTypoToleranceEnabled(data.typoToleranceEnabled);
+      setRoundDurationSec(data.roundDurationSec ?? 30);
       setEliminatedPlayers(data.eliminatedPlayers);
       setEliminatedTeams(data.eliminatedTeams);
+      if (data.hostStats) {
+        setHostStats(data.hostStats);
+      }
       setFinalResults(
         data.state === 'FINISHED'
           ? { players: data.players, gameMode: data.gameMode, teams: data.teams }
@@ -1146,6 +1154,10 @@ export default function RoomPage() {
       }
     }
 
+    function onHostStatsUpdated(data: HostLiveStatsPayload) {
+      setHostStats(data);
+    }
+
     socket.on(ServerEvents.PLAYER_JOINED, onPlayerJoined);
     socket.on(ServerEvents.PLAYER_UPDATED, onPlayerUpdated);
     socket.on(ServerEvents.PLAYERS_UPDATED, onPlayersUpdated);
@@ -1157,6 +1169,7 @@ export default function RoomPage() {
     socket.on(ServerEvents.SCORE_UPDATED, onScoreUpdated);
     socket.on(ServerEvents.GAME_FINISHED, onGameFinished);
     socket.on(ServerEvents.ROOM_SETTINGS_UPDATED, onRoomSettingsUpdated);
+    socket.on(ServerEvents.HOST_STATS_UPDATED, onHostStatsUpdated);
     socket.on(ServerEvents.GAME_SYNC, onSync);
 
     return () => {
@@ -1171,6 +1184,7 @@ export default function RoomPage() {
       socket.off(ServerEvents.SCORE_UPDATED, onScoreUpdated);
       socket.off(ServerEvents.GAME_FINISHED, onGameFinished);
       socket.off(ServerEvents.ROOM_SETTINGS_UPDATED, onRoomSettingsUpdated);
+      socket.off(ServerEvents.HOST_STATS_UPDATED, onHostStatsUpdated);
       socket.off(ServerEvents.GAME_SYNC, onSync);
     };
   }, [
@@ -2597,6 +2611,16 @@ export default function RoomPage() {
             </p>
           )}
         </div>
+
+        {/* Statistiques en direct (hôte uniquement) */}
+        {isMasterUser && state !== GameState.LOBBY && (
+          <HostLiveStatsPanel
+            stats={hostStats}
+            roundDurationSec={roundDurationSec}
+            currentRound={currentRound}
+            hideCurrentRoundTitle={state === GameState.PLAYING && !showTitle}
+          />
+        )}
 
         {/* Bouton de démarrage (LOBBY) ou de relance avec la nouvelle configuration (FINISHED, hôte) */}
         {(state === GameState.LOBBY || (state === GameState.FINISHED && isMasterUser)) && (

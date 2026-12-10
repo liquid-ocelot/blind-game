@@ -270,6 +270,10 @@ export class GameService {
     }
 
     game.recordCorrectAnswer(playerId);
+    if (earnedPoints > 0) {
+      game.recordAnswerStat(playerId, game.currentRound, this.computeResponseTimeMs(game));
+      this.emitHostStats(game);
+    }
 
     const teamScores = game.getTeamScores();
     const progress = this.roundProgress(game);
@@ -355,6 +359,10 @@ export class GameService {
     }
 
     game.recordCorrectAnswer(playerId);
+    if (earnedPoints > 0) {
+      game.recordAnswerStat(playerId, game.currentRound, this.computeResponseTimeMs(game));
+      this.emitHostStats(game);
+    }
 
     const teamScores = game.getTeamScores();
     const progress = this.roundProgress(game);
@@ -530,6 +538,21 @@ export class GameService {
     return prev[b.length];
   }
 
+  private computeResponseTimeMs(game: GameSession): number {
+    const startMs =
+      game.roundStartMs > 0 ? game.roundStartMs : game.roundStartTime * 1000;
+    if (startMs <= 0) {
+      return 1000;
+    }
+    return Math.max(100, Date.now() - startMs);
+  }
+
+  private emitHostStats(game: GameSession) {
+    this.server
+      ?.to(masterRoom(game.code))
+      .emit(ServerEvents.HOST_STATS_UPDATED, game.buildHostStats());
+  }
+
   private roundProgress(game: GameSession) {
     return {
       correctPlayers: Array.from(game.correctPlayersForCurrentRound),
@@ -603,6 +626,8 @@ export class GameService {
     } else {
       game.recordCorrectAnswer(playerId);
     }
+    game.recordAnswerStat(playerId, game.currentRound, this.computeResponseTimeMs(game));
+    this.emitHostStats(game);
 
     const teamScores = game.getTeamScores();
     const progress = this.roundProgress(game);
@@ -980,6 +1005,7 @@ export class GameService {
       timelineEnabled: game.timelineEnabled,
       typoToleranceEnabled: game.typoToleranceEnabled,
     });
+    this.emitHostStats(game);
     this.prepareRound(game, 1);
 
     await this.sleep(3000);
@@ -1006,6 +1032,19 @@ export class GameService {
       game.pendingPrepare = null;
       game.playbackStartSec = startTime;
       game.mashupPlaybackStartSec = mashupStartTime ?? 0;
+
+      const trackLabel = game.timelineEnabled
+        ? `Chronologie (manche ${round})`
+        : mashupTrack
+          ? `${track?.title ?? 'Morceau 1'} / ${mashupTrack.title}`
+          : (track?.title ?? `Manche ${round}`);
+      const trackAuthorLabel = game.timelineEnabled
+        ? undefined
+        : mashupTrack
+          ? undefined
+          : (track?.author ?? track?.artist);
+      game.initRoundTrackStats(round, trackLabel, trackAuthorLabel);
+      this.emitHostStats(game);
 
       this.server?.to(room).emit(ServerEvents.ROUND_STARTED, {
         currentRound: game.currentRound,

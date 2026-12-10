@@ -36,6 +36,8 @@ export const ServerEvents = {
   ROOM_SETTINGS_UPDATED: 'room:settings-updated',
   /** Reaction emoji diffusee sur l'ecran de l'hote. */
   REACTION_RECEIVED: 'game:reaction',
+  /** Statistiques en direct envoyees uniquement a l'hote. */
+  HOST_STATS_UPDATED: 'game:host-stats',
   ERROR: 'game:error',
 } as const;
 
@@ -132,6 +134,34 @@ export interface ReactionReceivedPayload {
   timestamp: number;
 }
 
+export interface PlayerLiveStats {
+  playerId: string;
+  playerName: string;
+  teamColor?: string | null;
+  correctAnswers: number;
+  /** Temps moyen de réponse en secondes (null si aucune bonne réponse). */
+  averageResponseTimeSec: number | null;
+  /** Meilleur temps de réponse en secondes (null si aucune bonne réponse). */
+  fastestResponseTimeSec: number | null;
+}
+
+export interface TrackLiveStats {
+  round: number;
+  trackTitle: string;
+  trackAuthor?: string;
+  foundCount: number;
+  totalEligiblePlayers: number;
+  /** Taux de réussite en pourcentage (0-100). */
+  successRate: number;
+  /** Temps moyen de réponse sur ce morceau en secondes (null si personne n'a trouvé). */
+  averageResponseTimeSec: number | null;
+}
+
+export interface HostLiveStatsPayload {
+  players: PlayerLiveStats[];
+  tracks: TrackLiveStats[];
+}
+
 export type SyncGameState =
   | 'LOBBY'
   | 'COUNTDOWN'
@@ -177,4 +207,5 @@ export interface GameSyncPayload {
   audioOffset?: number | null;
   mashupTrack?: SyncTrack | null;
   mashupAudioOffset?: number | null;
+  hostStats?: HostLiveStatsPayload;
 }

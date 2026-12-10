@@ -5,6 +5,7 @@ import {
   GameCreatedPayload,
   GameErrorPayload,
   GameSyncPayload,
+  HostLiveStatsPayload,
   JoinGamePayload,
   Player,
   ReactionReceivedPayload,
@@ -182,6 +183,7 @@ export interface ServerToClientEvents {
     typoToleranceEnabled?: boolean;
   }) => void;
   [ServerEvents.REACTION_RECEIVED]: (data: ReactionReceivedPayload) => void;
+  [ServerEvents.HOST_STATS_UPDATED]: (data: HostLiveStatsPayload) => void;
   [ServerEvents.ERROR]: (error: GameErrorPayload) => void;
 }
 

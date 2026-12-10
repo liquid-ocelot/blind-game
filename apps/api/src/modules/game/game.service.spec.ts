@@ -1493,4 +1493,106 @@ describe('GameService', () => {
       expect(game.roundDurationSec).toBe(30);
     });
   });
+
+  describe('host live statistics', () => {
+    it('computes average response time per player and success rate per track', () => {
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.state = GameState.PLAYING;
+      game.players = [
+        { id: 'p1', name: 'Alice', score: 0 },
+        { id: 'p2', name: 'Bob', score: 0 },
+      ];
+      game.tracks = [
+        { id: 't1', filename: 'a.mp3', title: 'Bohemian Rhapsody', author: 'Queen', url: '/a.mp3' },
+        { id: 't2', filename: 'b.mp3', title: 'Thriller', author: 'Michael Jackson', url: '/b.mp3' },
+      ];
+
+      // Manche 1 : les deux joueurs trouvent
+      game.currentRound = 1;
+      game.startRound();
+      game.initRoundTrackStats(1, 'Bohemian Rhapsody', 'Queen');
+      game.recordAnswerStat('p1', 1, 2000);
+      game.recordAnswerStat('p2', 1, 6000);
+
+      // Manche 2 : seul Alice trouve
+      game.currentRound = 2;
+      game.startRound();
+      game.initRoundTrackStats(2, 'Thriller', 'Michael Jackson');
+      game.recordAnswerStat('p1', 2, 4000);
+
+      const stats = game.buildHostStats();
+
+      expect(stats.players).toHaveLength(2);
+      expect(stats.players[0]).toMatchObject({
+        playerId: 'p1',
+        playerName: 'Alice',
+        correctAnswers: 2,
+        averageResponseTimeSec: 3,
+        fastestResponseTimeSec: 2,
+      });
+      expect(stats.players[1]).toMatchObject({
+        playerId: 'p2',
+        playerName: 'Bob',
+        correctAnswers: 1,
+        averageResponseTimeSec: 6,
+        fastestResponseTimeSec: 6,
+      });
+
+      expect(stats.tracks).toEqual([
+        {
+          round: 1,
+          trackTitle: 'Bohemian Rhapsody',
+          trackAuthor: 'Queen',
+          foundCount: 2,
+          totalEligiblePlayers: 2,
+          successRate: 100,
+          averageResponseTimeSec: 4,
+        },
+        {
+          round: 2,
+          trackTitle: 'Thriller',
+          trackAuthor: 'Michael Jackson',
+          foundCount: 1,
+          totalEligiblePlayers: 2,
+          successRate: 50,
+          averageResponseTimeSec: 4,
+        },
+      ]);
+    });
+
+    it('emits HOST_STATS_UPDATED to the master room on valid answers', () => {
+      const toMock = jest.fn().mockReturnValue({ emit: jest.fn() });
+      const emitMock = jest.fn();
+      toMock.mockReturnValue({ emit: emitMock });
+      service.setServer({ to: toMock } as unknown as Server);
+
+      const code = service.createGame('master-1');
+      const game = service.getGame(code)!;
+      game.state = GameState.PLAYING;
+      game.currentRound = 1;
+      game.players = [{ id: 'p1', name: 'Alice', score: 0 }];
+      game.tracks = [
+        { id: 't1', filename: 'a.mp3', title: 'Thriller', author: 'Michael Jackson', url: '/a.mp3' },
+      ];
+      game.startRound();
+      game.initRoundTrackStats(1, 'Thriller', 'Michael Jackson');
+
+      const client = { id: 'p1', emit: jest.fn() } as unknown as Socket;
+      service.verifyAnswer(code, 'Thriller', client);
+
+      expect(toMock).toHaveBeenCalledWith(`master:${code}`);
+      expect(emitMock).toHaveBeenCalledWith(
+        ServerEvents.HOST_STATS_UPDATED,
+        expect.objectContaining({
+          players: expect.arrayContaining([
+            expect.objectContaining({ playerId: 'p1', correctAnswers: 1 }),
+          ]),
+          tracks: expect.arrayContaining([
+            expect.objectContaining({ round: 1, foundCount: 1, successRate: 100 }),
+          ]),
+        }),
+      );
+    });
+  });
 });
