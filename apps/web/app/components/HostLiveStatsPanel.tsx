@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { HostLiveStatsPayload } from '@blindtest/shared';
+import { useI18n } from '@/app/store/languageStore';
 
 interface HostLiveStatsPanelProps {
   stats: HostLiveStatsPayload | null;
@@ -10,9 +11,10 @@ interface HostLiveStatsPanelProps {
   hideCurrentRoundTitle?: boolean;
 }
 
-function formatSec(seconds: number | null): string {
+function formatSec(seconds: number | null, locale: 'fr' | 'en'): string {
   if (seconds === null) return '—';
-  return `${seconds.toFixed(1).replace('.', ',')} s`;
+  const formatted = seconds.toFixed(1);
+  return `${locale === 'fr' ? formatted.replace('.', ',') : formatted} s`;
 }
 
 export default function HostLiveStatsPanel({
@@ -22,6 +24,7 @@ export default function HostLiveStatsPanel({
   hideCurrentRoundTitle = false,
 }: HostLiveStatsPanelProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const { locale, t } = useI18n();
 
   if (!stats || (stats.players.length === 0 && stats.tracks.length === 0)) {
     return null;
@@ -34,10 +37,10 @@ export default function HostLiveStatsPanel({
           <span className="text-lg">📊</span>
           <div>
             <h2 className="text-sm font-bold text-zinc-900 dark:text-white uppercase tracking-wider">
-              Statistiques en direct (hôte)
+              {t('stats.title')}
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Temps moyen de réponse par joueur et taux de réussite par morceau
+              {t('stats.subtitle')}
             </p>
           </div>
         </div>
@@ -46,7 +49,7 @@ export default function HostLiveStatsPanel({
           onClick={() => setCollapsed((prev) => !prev)}
           className="px-2.5 py-1 text-xs font-medium rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
         >
-          {collapsed ? 'Afficher' : 'Masquer'}
+          {collapsed ? t('stats.show') : t('stats.hide')}
         </button>
       </div>
 
@@ -55,11 +58,11 @@ export default function HostLiveStatsPanel({
           {/* Temps moyen de réponse par joueur */}
           <div className="rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3.5 flex flex-col gap-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              ⏱️ Temps moyen par joueur
+              {t('stats.avgByPlayer')}
             </h3>
 
             {stats.players.length === 0 ? (
-              <p className="text-xs text-zinc-400 italic">Aucun joueur connecté.</p>
+              <p className="text-xs text-zinc-400 italic">{t('stats.noPlayers')}</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {stats.players.map((player) => {
@@ -94,19 +97,19 @@ export default function HostLiveStatsPanel({
                             {player.playerName}
                           </span>
                           <span className="text-zinc-400 shrink-0">
-                            ({player.correctAnswers} trouvé{player.correctAnswers > 1 ? 's' : ''})
+                            ({t(player.correctAnswers > 1 ? 'stats.foundPlural' : 'stats.found', { n: player.correctAnswers })})
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0 font-mono">
                           <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                            {formatSec(player.averageResponseTimeSec)}
+                            {formatSec(player.averageResponseTimeSec, locale)}
                           </span>
                           {player.fastestResponseTimeSec !== null && (
                             <span
                               className="text-[11px] text-zinc-400"
-                              title="Meilleur temps"
+                              title={t('stats.fastestTitle')}
                             >
-                              ⚡ {formatSec(player.fastestResponseTimeSec)}
+                              ⚡ {formatSec(player.fastestResponseTimeSec, locale)}
                             </span>
                           )}
                         </div>
@@ -129,12 +132,12 @@ export default function HostLiveStatsPanel({
           {/* Taux de réussite par morceau */}
           <div className="rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3.5 flex flex-col gap-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              🎯 Taux de réussite par morceau
+              {t('stats.successByTrack')}
             </h3>
 
             {stats.tracks.length === 0 ? (
               <p className="text-xs text-zinc-400 italic">
-                En attente de la première manche…
+                {t('stats.waitingFirstRound')}
               </p>
             ) : (
               <ul className="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
@@ -167,7 +170,7 @@ export default function HostLiveStatsPanel({
                             #{track.round} ·{' '}
                             {isHiddenCurrentTrack ? (
                               <span className="italic text-zinc-400 font-normal">
-                                Morceau en cours…
+                                {t('stats.currentTrackHidden')}
                               </span>
                             ) : (
                               track.trackTitle
@@ -199,7 +202,7 @@ export default function HostLiveStatsPanel({
                         </div>
                         {track.averageResponseTimeSec !== null && (
                           <span className="text-[11px] text-zinc-400 font-mono shrink-0">
-                            moy. {formatSec(track.averageResponseTimeSec)}
+                            {t('stats.avgPrefix')} {formatSec(track.averageResponseTimeSec, locale)}
                           </span>
                         )}
                       </div>

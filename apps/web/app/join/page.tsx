@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSocketStore } from '../store/socketStore';
 import { useGameStore } from '../store/gameStore';
+import { useI18n } from '../store/languageStore';
 import { ClientEvents } from '@blindtest/shared';
 import { saveSocketSession, clearSocketSession } from '@/lib/socket-session';
 
@@ -14,6 +15,7 @@ export default function JoinPage() {
   const router = useRouter();
   const { socket, isConnected, clearError } = useSocketStore();
   const { setPlayerName: setStorePlayerName, setCode } = useGameStore();
+  const { t } = useI18n();
 
   function handleJoin() {
     if (socket && isConnected && playerName.trim() && gameCode.trim()) {
@@ -32,7 +34,7 @@ export default function JoinPage() {
       socket.emit(ClientEvents.JOIN_GAME, { gameCode: formattedCode, playerName: formattedName }, (response) => {
         if (!response?.ok) {
           clearSocketSession();
-          setError(response?.error?.message || 'Impossible de rejoindre ce salon');
+          setError(response?.error?.message || t('join.errorDefault'));
           return;
         }
         router.push(`/play/${formattedCode}`);
@@ -44,13 +46,13 @@ export default function JoinPage() {
     <div className="flex flex-col items-center justify-center min-h-screen bg-zinc-50 dark:bg-black font-sans">
       <main className="flex flex-col w-full max-w-md gap-8 p-8 bg-white dark:bg-zinc-900 rounded-xl shadow-lg">
         <h1 className="text-2xl font-bold text-zinc-900 dark:text-white text-center">
-          Rejoindre un salon
+          {t('join.title')}
         </h1>
         
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <label htmlFor="playerName" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Nom du joueur
+              {t('join.playerName')}
             </label>
             <input
               id="playerName"
@@ -58,13 +60,13 @@ export default function JoinPage() {
               value={playerName}
               onChange={(e) => setPlayerName(e.target.value)}
               className="px-4 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 text-zinc-900 dark:text-white"
-              placeholder="Ton pseudo"
+              placeholder={t('join.playerNamePlaceholder')}
             />
           </div>
 
           <div className="flex flex-col gap-2">
             <label htmlFor="gameCode" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Code du salon
+              {t('join.roomCode')}
             </label>
             <input
               id="gameCode"
@@ -72,7 +74,7 @@ export default function JoinPage() {
               value={gameCode}
               onChange={(e) => setGameCode(e.target.value)}
               className="px-4 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg bg-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 text-zinc-900 dark:text-white uppercase font-mono"
-              placeholder="Ex: ABCD"
+              placeholder={t('join.roomCodePlaceholder')}
             />
           </div>
         </div>
@@ -86,7 +88,7 @@ export default function JoinPage() {
           disabled={!playerName || !gameCode || !isConnected}
           className="w-full rounded-full bg-blue-600 px-6 py-3 text-white font-semibold shadow-md hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Rejoindre
+          {t('join.submit')}
         </button>
 
         <button
@@ -96,7 +98,7 @@ export default function JoinPage() {
           }}
           className="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors"
         >
-          Retour à l'accueil
+          {t('join.backHome')}
         </button>
       </main>
     </div>

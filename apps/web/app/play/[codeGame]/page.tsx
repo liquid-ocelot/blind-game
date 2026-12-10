@@ -15,6 +15,7 @@ import {
 } from '@blindtest/shared';
 import { clearSocketSession, loadSocketSession, saveSocketSession } from '@/lib/socket-session';
 import ReactionBar from '@/app/components/ReactionBar';
+import { useI18n } from '@/app/store/languageStore';
 import Link from 'next/link';
 
 export default function PlayPage() {
@@ -24,6 +25,7 @@ export default function PlayPage() {
   const codeGame = rawCodeGame?.toUpperCase() || '';
 
   const { socket, isConnected, clientId, clearError } = useSocketStore();
+  const { t, tr } = useI18n();
   const {
     playerName,
     setPlayerName,
@@ -943,7 +945,7 @@ export default function PlayPage() {
         {/* Header joueur & partie */}
         <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-4">
           <div className="flex flex-col">
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">Joueur</span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">{tr('Joueur', 'Player')}</span>
             <div className="flex items-center gap-2">
               <span className="font-semibold text-zinc-900 dark:text-white text-base">
                 {playerName || inputName}
@@ -959,7 +961,7 @@ export default function PlayPage() {
             </div>
           </div>
           <div className="flex flex-col items-end">
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">Salon</span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">{tr('Salon', 'Room')}</span>
             <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 text-base">
               {codeGame}
             </span>
@@ -974,10 +976,10 @@ export default function PlayPage() {
             </div>
             <div>
               <h2 className="text-xl font-bold text-zinc-900 dark:text-white mb-1">
-                Vous êtes dans le salon
+                {tr('Vous êtes dans le salon', "You're in the room")}
               </h2>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                En attente que l&apos;hôte lance la partie...
+                {tr("En attente que l'hôte lance la partie...", 'Waiting for the host to start the game...')}
               </p>
             </div>
 
@@ -985,18 +987,21 @@ export default function PlayPage() {
 
             <div className="w-full bg-zinc-50 dark:bg-zinc-800/50 p-4 rounded-lg border border-zinc-200 dark:border-zinc-700/50 flex flex-col gap-3">
               <div className="flex items-center justify-between text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                <span className="uppercase tracking-wider">Configuration</span>
+                <span className="uppercase tracking-wider">{tr('Configuration', 'Setup')}</span>
                 <span className="text-indigo-600 dark:text-indigo-400 font-bold">
-                  {gameMode === GameMode.TEAM ? `Mode Équipe (${teams.length} éq.)` : 'Mode Solo'} • {totalRounds || 5} manches
+                  {gameMode === GameMode.TEAM
+                    ? tr(`Mode Équipe (${teams.length} éq.)`, `Team mode (${teams.length} teams)`)
+                    : tr('Mode Solo', 'Solo mode')}{' '}
+                  • {totalRounds || 5} {tr('manches', 'rounds')}
                 </span>
               </div>
               {activeOptions.length > 0 && (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 text-left">
-                  Options : <span className="font-semibold text-zinc-700 dark:text-zinc-200">{activeOptions.join(' • ')}</span>
+                  {tr('Options :', 'Options:')} <span className="font-semibold text-zinc-700 dark:text-zinc-200">{activeOptions.join(' • ')}</span>
                 </p>
               )}
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block text-left">
-                Joueurs prêts ({players.length})
+                {tr('Joueurs prêts', 'Players ready')} ({players.length})
               </span>
               <div className="flex flex-wrap gap-2 justify-center">
                 {players.map((p) => {
@@ -1029,10 +1034,10 @@ export default function PlayPage() {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">
-                Préparez-vous !
+                {tr('Préparez-vous !', 'Get ready!')}
               </h2>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                La manche va bientôt commencer...
+                {tr('La manche va bientôt commencer...', 'The round is about to start...')}
               </p>
             </div>
           </div>
@@ -1043,7 +1048,7 @@ export default function PlayPage() {
           <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-                Manche {currentRound} {totalRounds > 0 ? `/ ${totalRounds}` : ''}
+                {tr('Manche', 'Round')} {currentRound} {totalRounds > 0 ? `/ ${totalRounds}` : ''}
               </span>
               {timeLeft !== null && (
                 <div
@@ -1445,14 +1450,14 @@ export default function PlayPage() {
                     disabled={!answer.trim()}
                     className="w-full rounded-lg bg-indigo-600 px-6 py-3 text-white font-semibold shadow-md hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-lg"
                   >
-                    Valider le titre
+                    {t('play.submitTitle')}
                   </button>
                 </form>
 
                 {submittedAnswer && (
                   <div className="p-3 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-900 rounded-lg text-center">
                     <span className="text-xs text-indigo-600 dark:text-indigo-400 block font-medium">
-                      Dernière réponse envoyée :
+                      {t('play.lastAnswer')}
                     </span>
                     <span className="text-zinc-900 dark:text-white font-semibold">
                       &quot;{submittedAnswer}&quot;
@@ -1471,7 +1476,7 @@ export default function PlayPage() {
           <div className="flex flex-col items-center gap-6 py-4">
             <div className="text-center">
               <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
-                Fin de la manche {currentRound}
+                {t('play.roundEnded', { round: currentRound })}
               </h2>
               {mashupEnabled && revealedTracks.length > 0 && (
                 <div className="mt-2 flex flex-col gap-1">
@@ -1495,7 +1500,7 @@ export default function PlayPage() {
                 </div>
               )}
               <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                Score personnel : {currentPlayer?.score ?? 0} pts
+                {t('play.personalScore', { score: currentPlayer?.score ?? 0 })}
                 {gameMode === GameMode.TEAM && currentTeam && (
                   <span className="ml-2 font-bold text-indigo-600 dark:text-indigo-400">
                     • {currentTeam.name} : {currentTeam.score || 0} pts
@@ -1550,7 +1555,7 @@ export default function PlayPage() {
             {/* Classement individuel */}
             <div className="w-full flex flex-col gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 text-left">
-                {gameMode === GameMode.TEAM ? 'Scores individuels' : 'Classement'}
+                {gameMode === GameMode.TEAM ? t('play.individualScores') : t('play.leaderboard')}
               </h3>
               <ul className="flex flex-col gap-2 w-full">
                 {[...players]
@@ -1608,10 +1613,10 @@ export default function PlayPage() {
             <div className="text-4xl">🏆</div>
             <div>
               <h2 className="text-2xl font-bold text-zinc-900 dark:text-white">
-                Partie terminée !
+                {t('play.gameFinished')}
               </h2>
               <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                Votre score final : {finalPlayer?.score ?? 0} pts
+                {t('play.finalScore', { score: finalPlayer?.score ?? 0 })}
                 {results.gameMode === GameMode.TEAM && finalTeam && (
                   <span className="ml-2 font-bold text-indigo-600 dark:text-indigo-400">
                     • {finalTeam.name} : {finalTeam.score || 0} pts

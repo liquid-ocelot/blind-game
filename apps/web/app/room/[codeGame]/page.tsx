@@ -23,6 +23,7 @@ import { AudioDistortion, pickRandomEffect } from "@/lib/audio-distortion";
 import JoinQrCode from "@/app/components/JoinQrCode";
 import LiveReactionsOverlay from "@/app/components/LiveReactionsOverlay";
 import HostLiveStatsPanel from "@/app/components/HostLiveStatsPanel";
+import { useI18n } from "@/app/store/languageStore";
 
 /** Temps hors jeu par manche : 7,5 s de résultats + 3 s de transition. */
 const OVERHEAD_SECONDS_PER_ROUND = 10.5;
@@ -59,6 +60,7 @@ export default function RoomPage() {
   const codeGame = rawCodeGame?.toUpperCase() || '';
 
   const { socket, isConnected, clientId } = useSocketStore();
+  const { t, tr } = useI18n();
   const {
     masterId,
     state,
@@ -1234,16 +1236,16 @@ export default function RoomPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
-                Salon de jeu
+                {t('room.title')}
               </h1>
               <div className="flex items-center gap-2 mt-1">
                 {isMasterUser ? (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
-                    👑 Hôte / Maître du jeu
+                    {t('room.hostBadge')}
                   </span>
                 ) : (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300">
-                    🎮 Joueur
+                    {t('room.playerBadge')}
                   </span>
                 )}
                 <span className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -1255,7 +1257,7 @@ export default function RoomPage() {
 
           <div className="flex flex-col items-end bg-zinc-50 dark:bg-zinc-800/60 px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700">
             <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-              Code de la partie
+              {tr('Code de la partie', 'Room code')}
             </span>
             <span className="text-3xl font-mono font-black tracking-widest text-indigo-600 dark:text-indigo-400">
               {codeGame}
@@ -1274,10 +1276,10 @@ export default function RoomPage() {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-zinc-900 dark:text-white">
-                Préparez-vous !
+                {tr('Préparez-vous !', 'Get ready!')}
               </h2>
               <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                La manche va débuter dans quelques secondes...
+                {tr('La manche va débuter dans quelques secondes...', 'The round will start in a few seconds...')}
               </p>
             </div>
           </div>
@@ -1289,10 +1291,10 @@ export default function RoomPage() {
             <div className="flex items-center justify-between bg-zinc-100 dark:bg-zinc-800/80 p-4 rounded-xl">
               <div className="flex items-center gap-3">
                 <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">
-                  Manche {currentRound} {totalRounds > 0 ? `/ ${totalRounds}` : ''}
+                  {tr('Manche', 'Round')} {currentRound} {totalRounds > 0 ? `/ ${totalRounds}` : ''}
                 </span>
                 <span className="text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 px-2 py-0.5 rounded-full font-medium animate-pulse">
-                  En cours
+                  {tr('En cours', 'Live')}
                 </span>
               </div>
               {timeLeft !== null && (
@@ -1339,18 +1341,20 @@ export default function RoomPage() {
                             )}
                           </>
                         ) : (
-                          activeMashupTrack ? 'Mashup en cours de lecture' : 'Musique en cours de lecture'
+                          activeMashupTrack
+                            ? tr('Mashup en cours de lecture', 'Mashup playing')
+                            : tr('Musique en cours de lecture', 'Music playing')
                         )
                       ) : (
-                        'Écoutez attentivement !'
+                        tr('Écoutez attentivement !', 'Listen carefully!')
                       )}
                     </h3>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
                       {isPlaying
                         ? activeMashupTrack
-                          ? 'Les deux morceaux jouent en même temps'
-                          : 'Lecture audio en cours'
-                        : 'Audio en pause'}
+                          ? tr('Les deux morceaux jouent en même temps', 'Both tracks are playing at the same time')
+                          : tr('Lecture audio en cours', 'Audio playing')
+                        : tr('Audio en pause', 'Audio paused')}
                     </p>
                   </div>
                 </div>
@@ -1360,7 +1364,11 @@ export default function RoomPage() {
                     onClick={() => setShowTitle((prev) => !prev)}
                     className="text-xs px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors"
                   >
-                    {showTitle ? '🙈 Masquer le titre' : activeMashupTrack ? '👁️ Révéler les titres' : '👁️ Révéler le titre'}
+                    {showTitle
+                      ? tr('🙈 Masquer le titre', '🙈 Hide title')
+                      : activeMashupTrack
+                        ? tr('👁️ Révéler les titres', '👁️ Reveal titles')
+                        : tr('👁️ Révéler le titre', '👁️ Reveal title')}
                   </button>
                 )}
               </div>
@@ -1368,7 +1376,7 @@ export default function RoomPage() {
               {/* Barres de progression audio */}
               <div className="flex flex-col gap-1.5">
                 {activeMashupTrack && (
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-500">Piste 1</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-500">{tr('Piste 1', 'Track 1')}</span>
                 )}
                 <div className="w-full bg-zinc-200 dark:bg-zinc-700 h-2 rounded-full overflow-hidden">
                   <div
@@ -1409,12 +1417,12 @@ export default function RoomPage() {
                       onClick={togglePlayPause}
                       className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition-colors flex items-center gap-2 text-sm shadow-sm cursor-pointer"
                     >
-                      {isPlaying ? '⏸️ Pause' : '▶️ Reprendre'}
+                      {isPlaying ? tr('⏸️ Pause', '⏸️ Pause') : tr('▶️ Reprendre', '▶️ Resume')}
                     </button>
                     <button
                       onClick={() => setIsMuted((prev) => !prev)}
                       className="p-2 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
-                      title={isMuted ? 'Activer le son' : 'Couper le son'}
+                      title={isMuted ? tr('Activer le son', 'Unmute') : tr('Couper le son', 'Mute')}
                     >
                       {isMuted ? '🔇' : '🔊'}
                     </button>
@@ -1447,11 +1455,11 @@ export default function RoomPage() {
           <div className="flex flex-col items-center gap-4 py-6 bg-zinc-50 dark:bg-zinc-800/40 rounded-xl border border-zinc-200 dark:border-zinc-800">
             <div className="text-center">
               <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
-                Fin de la manche {currentRound}
+                {tr('Fin de la manche', 'End of round')} {currentRound}
               </h2>
               {activeTrack && (
                 <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
-                  {activeMashupTrack ? 'Morceau 1' : 'Morceau'} : &quot;{activeTrack.title}&quot;
+                  {activeMashupTrack ? tr('Morceau 1', 'Track 1') : tr('Morceau', 'Track')} : &quot;{activeTrack.title}&quot;
                   {activeTrack.author && (
                     <span className="font-normal text-zinc-600 dark:text-zinc-300 ml-1">
                       - {activeTrack.author}
@@ -1461,7 +1469,7 @@ export default function RoomPage() {
               )}
               {activeMashupTrack && (
                 <p className="text-sm font-semibold text-fuchsia-600 dark:text-fuchsia-400">
-                  Morceau 2 : &quot;{activeMashupTrack.title}&quot;
+                  {tr('Morceau 2', 'Track 2')} : &quot;{activeMashupTrack.title}&quot;
                   {activeMashupTrack.author && (
                     <span className="font-normal text-zinc-600 dark:text-zinc-300 ml-1">
                       - {activeMashupTrack.author}
@@ -1712,60 +1720,68 @@ export default function RoomPage() {
               <div>
                 <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                   <span>⚙️</span>{' '}
-                  {state === GameState.FINISHED ? 'Configuration de la prochaine partie' : 'Configuration de la partie'}
+                  {state === GameState.FINISHED
+                    ? tr('Configuration de la prochaine partie', 'Next game setup')
+                    : tr('Configuration de la partie', 'Game setup')}
                 </h2>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   {isMasterUser
                     ? state === GameState.FINISHED
-                      ? 'Ajustez le mode, les équipes et le nombre de manches avant de relancer une partie.'
-                      : 'Configurez le mode de jeu, les équipes et le nombre de manches.'
+                      ? tr(
+                          'Ajustez le mode, les équipes et le nombre de manches avant de relancer une partie.',
+                          'Adjust the mode, teams, and number of rounds before starting a new game.',
+                        )
+                      : tr(
+                          'Configurez le mode de jeu, les équipes et le nombre de manches.',
+                          'Configure the game mode, teams, and number of rounds.',
+                        )
                     : state === GameState.FINISHED
-                      ? 'L’hôte prépare la prochaine partie.'
-                      : 'Paramètres configurés par l’hôte pour cette partie.'}
+                      ? tr('L’hôte prépare la prochaine partie.', 'The host is setting up the next game.')
+                      : tr('Paramètres configurés par l’hôte pour cette partie.', 'Settings configured by the host for this game.')}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-bold text-indigo-600 dark:text-indigo-400 shadow-sm">
-                  {gameMode === GameMode.TEAM ? '👥 Mode Équipes' : '👤 Mode Solo'}
+                  {gameMode === GameMode.TEAM ? tr('👥 Mode Équipes', '👥 Team mode') : tr('👤 Mode Solo', '👤 Solo mode')}
                 </span>
                 {artistBonusEnabled && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-700 dark:text-amber-300 shadow-sm">
-                    ⭐ Bonus Artiste
+                    {tr('⭐ Bonus Artiste', '⭐ Artist bonus')}
                   </span>
                 )}
                 {difficultyBonusEnabled && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 dark:bg-rose-950/40 rounded-lg border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 shadow-sm">
-                    🔥 Bonus Difficulté
+                    {tr('🔥 Bonus Difficulté', '🔥 Difficulty bonus')}
                   </span>
                 )}
                 {audioDistortionEnabled && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-violet-50 dark:bg-violet-950/40 rounded-lg border border-violet-200 dark:border-violet-800 text-xs font-bold text-violet-700 dark:text-violet-300 shadow-sm">
-                    🌀 Audio distordu
+                    {tr('🌀 Audio distordu', '🌀 Distorted audio')}
                   </span>
                 )}
                 {mashupEnabled && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-fuchsia-50 dark:bg-fuchsia-950/40 rounded-lg border border-fuchsia-200 dark:border-fuchsia-800 text-xs font-bold text-fuchsia-700 dark:text-fuchsia-300 shadow-sm">
-                    🎛️ Mode Mashup
+                    {tr('🎛️ Mode Mashup', '🎛️ Mashup mode')}
                   </span>
                 )}
                 {eliminationEnabled && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 dark:bg-rose-950/40 rounded-lg border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 shadow-sm">
-                    💀 Mode Élimination
+                    {tr('💀 Mode Élimination', '💀 Elimination mode')}
                   </span>
                 )}
                 {yearModeEnabled && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-50 dark:bg-sky-950/40 rounded-lg border border-sky-200 dark:border-sky-800 text-xs font-bold text-sky-700 dark:text-sky-300 shadow-sm">
-                    📅 Mode Année
+                    {tr('📅 Mode Année', '📅 Year mode')}
                   </span>
                 )}
                 {timelineEnabled && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-50 dark:bg-teal-950/40 rounded-lg border border-teal-200 dark:border-teal-800 text-xs font-bold text-teal-700 dark:text-teal-300 shadow-sm">
-                    ⏳ Mode Chronologie
+                    {tr('⏳ Mode Chronologie', '⏳ Timeline mode')}
                   </span>
                 )}
                 <span className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400 px-3 py-1 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700 shadow-sm">
-                  {totalRounds || 5} manches
+                  {totalRounds || 5} {tr('manches', 'rounds')}
                 </span>
               </div>
             </div>
@@ -1773,7 +1789,7 @@ export default function RoomPage() {
             {/* Mode de jeu : Solo ou Équipes */}
             <div className="flex flex-col gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider">
-                Mode de jeu :
+                {tr('Mode de jeu :', 'Game mode:')}
               </span>
               {isMasterUser ? (
                 <div className="grid grid-cols-2 gap-3">
@@ -1786,7 +1802,7 @@ export default function RoomPage() {
                         : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                     }`}
                   >
-                    <span>👤</span> Solo (Chacun pour soi)
+                    <span>👤</span> {tr('Solo (Chacun pour soi)', 'Solo (Free for all)')}
                   </button>
                   <button
                     type="button"
@@ -1797,12 +1813,15 @@ export default function RoomPage() {
                         : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                     }`}
                   >
-                    <span>👥</span> Par Équipe
+                    <span>👥</span> {tr('Par Équipe', 'Teams')}
                   </button>
                 </div>
               ) : (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Mode sélectionné : <strong className="text-zinc-700 dark:text-zinc-200">{gameMode === GameMode.TEAM ? 'Par Équipe' : 'Solo'}</strong>
+                  {tr('Mode sélectionné :', 'Selected mode:')}{' '}
+                  <strong className="text-zinc-700 dark:text-zinc-200">
+                    {gameMode === GameMode.TEAM ? tr('Par Équipe', 'Teams') : tr('Solo', 'Solo')}
+                  </strong>
                 </p>
               )}
             </div>
@@ -1811,10 +1830,13 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <div>
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
-                  Mode Mashup :
+                  {tr('Mode Mashup :', 'Mashup mode:')}
                 </span>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Deux morceaux jouent en même temps. Chaque musique devinée rapporte ses propres points.
+                  {tr(
+                    'Deux morceaux jouent en même temps. Chaque musique devinée rapporte ses propres points.',
+                    'Two tracks play at the same time. Each guessed track awards its own points.',
+                  )}
                 </p>
               </div>
               {isMasterUser ? (
@@ -1843,7 +1865,7 @@ export default function RoomPage() {
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  {mashupEnabled ? '✓ Activé' : '✕ Désactivé'}
+                  {mashupEnabled ? t('room.enabled') : t('room.disabled')}
                 </span>
               )}
             </div>
@@ -1852,10 +1874,13 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <div>
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
-                  Mode Élimination (Battle Royale) :
+                  {tr('Mode Élimination (Battle Royale) :', 'Elimination mode (Battle Royale):')}
                 </span>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  À chaque manche, le dernier à trouver (ou ceux qui ne trouvent pas) est éliminé jusqu&apos;au dernier survivant.
+                  {tr(
+                    "À chaque manche, le dernier à trouver (ou ceux qui ne trouvent pas) est éliminé jusqu'au dernier survivant.",
+                    'Each round, the slowest player (or anyone who misses) is eliminated until one survivor remains.',
+                  )}
                 </p>
               </div>
               {isMasterUser ? (
@@ -1884,7 +1909,7 @@ export default function RoomPage() {
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  {eliminationEnabled ? '✓ Activé' : '✕ Désactivé'}
+                  {eliminationEnabled ? t('room.enabled') : t('room.disabled')}
                 </span>
               )}
             </div>
@@ -1893,10 +1918,13 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <div>
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
-                  Mode Année :
+                  {tr('Mode Année :', 'Year mode:')}
                 </span>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Devinez l&apos;année de sortie du morceau. Les points dépendent de l&apos;écart.
+                  {tr(
+                    "Devinez l'année de sortie du morceau. Les points dépendent de l'écart.",
+                    'Guess the release year of the track. Points depend on how close you are.',
+                  )}
                 </p>
               </div>
               {isMasterUser ? (
@@ -1925,7 +1953,7 @@ export default function RoomPage() {
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  {yearModeEnabled ? '✓ Activé' : '✕ Désactivé'}
+                  {yearModeEnabled ? t('room.enabled') : t('room.disabled')}
                 </span>
               )}
             </div>
@@ -1934,10 +1962,13 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <div>
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
-                  Mode Chronologie :
+                  {tr('Mode Chronologie :', 'Timeline mode:')}
                 </span>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Classez plusieurs morceaux du plus ancien au plus récent selon leur année de sortie.
+                  {tr(
+                    'Classez plusieurs morceaux du plus ancien au plus récent selon leur année de sortie.',
+                    'Order multiple tracks from oldest to newest by release year.',
+                  )}
                 </p>
               </div>
               {isMasterUser ? (
@@ -1966,7 +1997,7 @@ export default function RoomPage() {
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  {timelineEnabled ? '✓ Activé' : '✕ Désactivé'}
+                  {timelineEnabled ? t('room.enabled') : t('room.disabled')}
                 </span>
               )}
             </div>
@@ -1975,10 +2006,13 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <div>
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
-                  Bonus Artiste (+50 pts) :
+                  {tr('Bonus Artiste (+50 pts) :', 'Artist bonus (+50 pts):')}
                 </span>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Permet de saisir le nom de l&apos;artiste après avoir trouvé le titre pour remporter des points bonus.
+                  {tr(
+                    "Permet de saisir le nom de l'artiste après avoir trouvé le titre pour remporter des points bonus.",
+                    'Allows entering the artist name after finding the title to earn bonus points.',
+                  )}
                 </p>
               </div>
               {isMasterUser ? (
@@ -2006,7 +2040,7 @@ export default function RoomPage() {
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  {artistBonusEnabled ? '✓ Activé' : '✕ Désactivé'}
+                  {artistBonusEnabled ? t('room.enabled') : t('room.disabled')}
                 </span>
               )}
             </div>
@@ -2015,10 +2049,13 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <div>
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
-                  Bonus Difficulté (+{HARD_TRACK_BONUS_POINTS} pts) :
+                  {tr(`Bonus Difficulté (+${HARD_TRACK_BONUS_POINTS} pts) :`, `Difficulty bonus (+${HARD_TRACK_BONUS_POINTS} pts):`)}
                 </span>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Les morceaux classés « difficile » dans leurs métadonnées rapportent des points en plus quand le titre est trouvé.
+                  {tr(
+                    'Les morceaux classés « difficile » dans leurs métadonnées rapportent des points en plus quand le titre est trouvé.',
+                    'Tracks marked as "hard" in their metadata award extra points when the title is found.',
+                  )}
                 </p>
               </div>
               {isMasterUser ? (
@@ -2047,7 +2084,7 @@ export default function RoomPage() {
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  {difficultyBonusEnabled ? '✓ Activé' : '✕ Désactivé'}
+                  {difficultyBonusEnabled ? t('room.enabled') : t('room.disabled')}
                 </span>
               )}
             </div>
@@ -2056,10 +2093,10 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <div>
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
-                  Tolérance aux fautes :
+                  {t('room.typoTolerance')}
                 </span>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Accepte 1 faute de frappe par mot de plus de 4 lettres dans les réponses.
+                  {t('room.typoToleranceDesc')}
                 </p>
               </div>
               {isMasterUser ? (
@@ -2071,7 +2108,7 @@ export default function RoomPage() {
                   }`}
                   role="switch"
                   aria-checked={typoToleranceEnabled}
-                  aria-label="Tolérance aux fautes"
+                  aria-label={t('room.typoTolerance')}
                 >
                   <span
                     aria-hidden="true"
@@ -2088,7 +2125,7 @@ export default function RoomPage() {
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  {typoToleranceEnabled ? '✓ Activé' : '✕ Désactivé'}
+                  {typoToleranceEnabled ? t('room.enabled') : t('room.disabled')}
                 </span>
               )}
             </div>
@@ -2097,10 +2134,13 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
               <div>
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider block">
-                  Audio distordu :
+                  {tr('Audio distordu :', 'Distorted audio:')}
                 </span>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Chaque manche déforme le morceau (téléphone, sous l&apos;eau, saturé, ralenti ou accéléré). Le vrai son revient à l&apos;affichage des résultats.
+                  {tr(
+                    "Chaque manche déforme le morceau (téléphone, sous l'eau, saturé, ralenti ou accéléré). Le vrai son revient à l'affichage des résultats.",
+                    'Each round distorts the track (phone, underwater, saturated, slowed or sped up). Original audio returns during results.',
+                  )}
                 </p>
               </div>
               {isMasterUser ? (
@@ -2129,7 +2169,7 @@ export default function RoomPage() {
                       : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  {audioDistortionEnabled ? '✓ Activé' : '✕ Désactivé'}
+                  {audioDistortionEnabled ? t('room.enabled') : t('room.disabled')}
                 </span>
               )}
             </div>
@@ -2197,7 +2237,7 @@ export default function RoomPage() {
             {isMasterUser && (
               <div className="flex flex-col gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-700/80">
                 <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider">
-                  Nombre de manches :
+                  {t('room.roundsCount')}
                 </span>
                 <div className="flex items-center gap-4">
                   <button
@@ -2232,7 +2272,7 @@ export default function RoomPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-zinc-400">Min : 5 manches</span>
+                  <span className="text-xs text-zinc-400">{t('room.minRounds')}</span>
                   <div className="flex gap-1 sm:gap-2">
                     {[5, 10, 15, 20].map((preset) => (
                       <button
@@ -2249,20 +2289,20 @@ export default function RoomPage() {
                       </button>
                     ))}
                   </div>
-                  <span className="text-xs text-zinc-400">Max : 20 manches</span>
+                  <span className="text-xs text-zinc-400">{t('room.maxRounds')}</span>
                 </div>
 
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Durée estimée :{' '}
+                  {t('room.estimatedDuration')}{' '}
                   <span className="font-semibold text-zinc-700 dark:text-zinc-200">
-                    environ {formatApproxDuration(totalRounds || 5, roundDurationSec)}
+                    {t('room.about', { duration: formatApproxDuration(totalRounds || 5, roundDurationSec) })}
                   </span>
-                  <span className="text-zinc-400"> · si chaque manche va jusqu&apos;au bout</span>
+                  <span className="text-zinc-400"> {t('room.ifFullRounds')}</span>
                 </p>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-700/60">
                   <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 uppercase tracking-wider">
-                    Durée d&apos;une manche :
+                    {t('room.roundDuration')}
                   </span>
                   <div className="flex gap-1.5">
                     {ALLOWED_ROUND_DURATIONS.map((duration) => (
@@ -2292,10 +2332,13 @@ export default function RoomPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                  <span>🎧</span> Gestionnaire de musiques (Maître)
+                  <span>🎧</span> {tr('Gestionnaire de musiques (Maître)', 'Music manager (Host)')}
                 </h2>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Téléchargez et pré-écoutez les musiques du serveur pour préparer la partie.
+                  {tr(
+                    'Téléchargez et pré-écoutez les musiques du serveur pour préparer la partie.',
+                    'Download and preview server tracks to prepare the game.',
+                  )}
                 </p>
               </div>
 
@@ -2305,7 +2348,7 @@ export default function RoomPage() {
                   onClick={() => setShowMusicManager((prev) => !prev)}
                   className="px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer text-xs flex items-center gap-1.5 font-medium"
                 >
-                  {showMusicManager ? '🙈 Masquer' : '👁️ Afficher'}
+                  {showMusicManager ? tr('🙈 Masquer', '🙈 Hide') : tr('👁️ Afficher', '👁️ Show')}
                 </button>
 
                 {showMusicManager && (
@@ -2318,12 +2361,12 @@ export default function RoomPage() {
                       {downloadProgress.isDownloading ? (
                         <>
                           <span className="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          Téléchargement ({downloadProgress.current}/{downloadProgress.total})...
+                          {tr('Téléchargement', 'Downloading')} ({downloadProgress.current}/{downloadProgress.total})...
                         </>
                       ) : downloadedCount === tracks.length && tracks.length > 0 ? (
-                        <>✓ Musiques prêtes ({downloadedCount})</>
+                        <>✓ {tr('Musiques prêtes', 'Tracks ready')} ({downloadedCount})</>
                       ) : (
-                        <>⬇️ Tout télécharger ({tracks.length})</>
+                        <>⬇️ {tr('Tout télécharger', 'Download all')} ({tracks.length})</>
                       )}
                     </button>
 
@@ -2607,7 +2650,7 @@ export default function RoomPage() {
             )
           ) : (
             <p className="text-sm text-zinc-400 italic">
-              En attente de joueurs...
+              {t('room.waitingPlayers')}
             </p>
           )}
         </div>
@@ -2630,11 +2673,11 @@ export default function RoomPage() {
                 onClick={handleStartGame}
                 className="w-full rounded-xl bg-indigo-600 px-6 py-3.5 text-white font-bold text-base shadow-lg hover:bg-indigo-700 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 cursor-pointer shadow-indigo-500/20"
               >
-                {state === GameState.FINISHED ? 'Relancer avec cette configuration' : 'Lancer la partie'}
+                {state === GameState.FINISHED ? t('room.restartWithConfig') : t('room.startGame')}
               </button>
             ) : (
               <p className="text-sm text-zinc-500 dark:text-zinc-400 italic text-center">
-                En attente de l&apos;hôte pour lancer la partie...
+                {t('room.waitingHost')}
               </p>
             )}
           </div>
